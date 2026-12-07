@@ -15,6 +15,7 @@ import (
 	"path"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -357,12 +358,16 @@ func (d *daemon) GetService(_ context.Context, ref *api.Ref) (*api.Service, erro
 	}
 	for _, sv := range list.Services {
 		if sv.Name == ref.Name {
-			for _, dom := range sv.Domains {
+			var wg sync.WaitGroup
+			for _, dom := range slices.Concat(sv.Domains, sv.Redirects) {
 				dom.Cert = d.px.certState(dom.Host)
-				ctx, cancel := context.WithTimeout(context.Background(), time.Second)
-				dom.Resolves, _ = net.DefaultResolver.LookupHost(ctx, dom.Host)
-				cancel()
+				wg.Go(func() {
+					ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+					dom.Resolves, _ = net.DefaultResolver.LookupHost(ctx, dom.Host)
+					cancel()
+				})
 			}
+			wg.Wait()
 			return sv, nil
 		}
 	}
@@ -385,7 +390,7 @@ func (d *daemon) UpdateService(ctx context.Context, sv *api.Service) (*api.Servi
 	}
 	strip := func(s *api.Service) *api.Service {
 		c := proto.Clone(s).(*api.Service)
-		c.Domains, c.AutoDeploy, c.State, c.Dirty, c.Live, c.Last, c.Cpu, c.Mem = nil, false, "", false, nil, nil, 0, 0
+		c.Domains, c.Redirects, c.AutoDeploy, c.State, c.Dirty, c.Live, c.Last, c.Cpu, c.Mem = nil, nil, false, "", false, nil, nil, 0, 0
 		return c
 	}
 	if err := d.st.saveService(sv, false, !proto.Equal(strip(old), strip(sv))); err != nil {

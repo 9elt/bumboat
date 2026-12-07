@@ -30,7 +30,7 @@ const (
 
 var reInvalidName = regexp.MustCompile(`[^a-z0-9-]+`)
 
-var tabs = []string{"overview", "deployments", "logs", "env", "domains", "volumes"}
+var tabs = []string{"overview", "deployments", "logs", "env", "domains", "redirects", "volumes"}
 
 var (
 	dim    = lipgloss.NewStyle().Foreground(lipgloss.Color("8"))
@@ -427,7 +427,7 @@ func (m *model) screenContexts() []string {
 		switch t {
 		case "overview":
 			return []string{"service", t, "fields"}
-		case "env", "domains", "volumes":
+		case "env", "domains", "redirects", "volumes":
 			return []string{"service", t, "rows"}
 		}
 		return []string{"service", t}
@@ -454,7 +454,7 @@ func (m *model) current() string {
 func config(sv *api.Service) *api.Service {
 	c := proto.Clone(sv).(*api.Service)
 	c.State, c.Dirty, c.Live, c.Last, c.Cpu, c.Mem = "", false, nil, nil, 0, 0
-	for _, d := range c.Domains {
+	for _, d := range slices.Concat(c.Domains, c.Redirects) {
 		d.Cert, d.Resolves = "", nil
 	}
 	return c
@@ -568,7 +568,7 @@ func (m *model) enterTab() tea.Cmd {
 			}
 			return m.streamLogs()
 		}
-	case "domains":
+	case "domains", "redirects":
 		if !m.unsaved() {
 			return m.loadService()
 		}
@@ -717,7 +717,7 @@ func (m *model) cloneService(name, to string) tea.Cmd {
 		return nil
 	}
 	sv := config(m.list.Services[i])
-	sv.Name, sv.Domains = to, nil
+	sv.Name, sv.Domains, sv.Redirects = to, nil, nil
 	for _, v := range sv.Volumes {
 		v.Docker = ""
 	}
@@ -947,6 +947,22 @@ func (m *model) rows() []string {
 			}
 			rows = append(rows, fmt.Sprintf("%-40s %-28s %s", d.Host+d.Path, state, resolves))
 		}
+	case "redirects":
+		to := "→ add a domain first"
+		if len(sv.Domains) > 0 {
+			to = "→ " + sv.Domains[0].Host
+		}
+		for _, d := range sv.Redirects {
+			state := d.Cert
+			if state == "" {
+				state = "unsaved"
+			}
+			resolves := "does not resolve"
+			if len(d.Resolves) > 0 {
+				resolves = "→ " + strings.Join(d.Resolves, ", ")
+			}
+			rows = append(rows, fmt.Sprintf("%-40s %-28s %-28s %s", d.Host, dim.Render(to), state, resolves))
+		}
 	case "volumes":
 		for _, v := range sv.Volumes {
 			rows = append(rows, fmt.Sprintf("%-20s → %-30s %s", v.Name, v.Path, dim.Render("docker volume bumboat-"+sv.Name+"-"+v.Name)))
@@ -961,6 +977,8 @@ func (m *model) rowValue(i int) string {
 		return m.draft.Env[i].Key + "=" + m.draft.Env[i].Value
 	case "domains":
 		return m.draft.Domains[i].Host + m.draft.Domains[i].Path
+	case "redirects":
+		return m.draft.Redirects[i].Host
 	case "volumes":
 		return m.draft.Volumes[i].Name + ":" + m.draft.Volumes[i].Path
 	}
@@ -977,11 +995,17 @@ func (m *model) setRow(i int, v string) error {
 		}
 		sv.Env[i].Key, sv.Env[i].Value = strings.TrimSpace(key), value
 	case "domains":
-		host, path, _ := strings.Cut(strings.TrimPrefix(strings.TrimPrefix(v, "https://"), "http://"), "/")
+		host, path, _ := strings.Cut(strings.TrimPrefix(strings.TrimPrefix(strings.TrimSpace(v), "https://"), "http://"), "/")
 		sv.Domains[i] = &api.Domain{Host: strings.ToLower(host)}
 		if path != "" {
 			sv.Domains[i].Path = "/" + strings.TrimSuffix(path, "/")
 		}
+	case "redirects":
+		host, path, _ := strings.Cut(strings.TrimPrefix(strings.TrimPrefix(strings.TrimSpace(v), "https://"), "http://"), "/")
+		if path != "" {
+			return errors.New("a redirect is a whole host, without a path")
+		}
+		sv.Redirects[i] = &api.Domain{Host: strings.ToLower(host)}
 	case "volumes":
 		name, path, ok := strings.Cut(v, ":")
 		if !ok {
@@ -998,6 +1022,8 @@ func (m *model) rowCount() int {
 		return len(m.draft.GetEnv())
 	case "domains":
 		return len(m.draft.GetDomains())
+	case "redirects":
+		return len(m.draft.GetRedirects())
 	case "volumes":
 		return len(m.draft.GetVolumes())
 	}
@@ -1011,6 +1037,8 @@ func (m *model) removeRow(i int) {
 		sv.Env = slices.Delete(sv.Env, i, i+1)
 	case "domains":
 		sv.Domains = slices.Delete(sv.Domains, i, i+1)
+	case "redirects":
+		sv.Redirects = slices.Delete(sv.Redirects, i, i+1)
 	case "volumes":
 		sv.Volumes = slices.Delete(sv.Volumes, i, i+1)
 	}
@@ -1032,7 +1060,7 @@ func (m *model) rowInsert(i int, replace, fresh bool) tea.Cmd {
 	if replace || fresh {
 		value = ""
 	}
-	label := map[string]string{"env": "KEY=value", "domains": "host[/path]", "volumes": "name:/path"}[tabs[m.tab]]
+	label := map[string]string{"env": "KEY=value", "domains": "host[/path]", "redirects": "host", "volumes": "name:/path"}[tabs[m.tab]]
 	return m.startInsert(label, value, func(v string) tea.Cmd {
 		if strings.TrimSpace(v) == "" && fresh {
 			m.removeRow(i)
@@ -1059,6 +1087,8 @@ func (m *model) addRow(int) tea.Cmd {
 		m.draft.Env = slices.Insert(m.draft.Env, i, &api.EnvVar{})
 	case "domains":
 		m.draft.Domains = slices.Insert(m.draft.Domains, i, &api.Domain{})
+	case "redirects":
+		m.draft.Redirects = slices.Insert(m.draft.Redirects, i, &api.Domain{})
 	case "volumes":
 		m.draft.Volumes = slices.Insert(m.draft.Volumes, i, &api.Volume{})
 	}
@@ -1467,7 +1497,9 @@ func (m *model) exec(line string) tea.Cmd {
 			m.fail("usage: :disconnect <GitHub app>")
 			return nil
 		}
-		return call(func(ctx context.Context) (*api.Settings, error) { return m.c.DisconnectGitHub(ctx, &api.Ref{Name: arg}) }, func(s *api.Settings) tea.Msg {
+		return call(func(ctx context.Context) (*api.Settings, error) {
+			return m.c.DisconnectGitHub(ctx, &api.Ref{Name: arg})
+		}, func(s *api.Settings) tea.Msg {
 			m.feed <- settingsMsg{s: s}
 			return infoMsg("disconnected " + arg + ", delete it on GitHub: https://github.com/apps/" + arg)
 		})

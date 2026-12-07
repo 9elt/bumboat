@@ -112,6 +112,8 @@ message Service {
   repeated Domain domains = 13;
   repeated Volume volumes = 14;
   string command = 15;
+  // redirects are hosts that send visitors to the first domain
+  repeated Domain redirects = 16;
 
   string state = 20;
   bool dirty = 21;

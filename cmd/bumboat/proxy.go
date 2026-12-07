@@ -21,9 +21,10 @@ import (
 )
 
 type route struct {
-	path    string
-	service string
-	proxy   *httputil.ReverseProxy
+	path     string
+	service  string
+	proxy    *httputil.ReverseProxy
+	redirect string // scheme and host the whole host redirects to
 }
 
 type proxy struct {
@@ -90,6 +91,10 @@ func (p *proxy) serveHTTP(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		host = r.Host
 	}
+	if rts := (*p.table.Load())[strings.ToLower(host)]; len(rts) > 0 && rts[0].redirect != "" && !strings.EqualFold(host, p.d.st.setting("webhook_host")) {
+		p.serve(w, r) // straight to the target, not through https first
+		return
+	}
 	if certmagic.SubjectQualifiesForPublicCert(host) {
 		http.Redirect(w, r, "https://"+host+r.URL.RequestURI(), http.StatusPermanentRedirect)
 		return
@@ -108,6 +113,10 @@ func (p *proxy) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	for _, rt := range (*p.table.Load())[host] {
+		if rt.redirect != "" {
+			http.Redirect(w, r, rt.redirect+r.URL.RequestURI(), http.StatusPermanentRedirect)
+			return
+		}
 		if rt.path == "" || r.URL.Path == rt.path || strings.HasPrefix(r.URL.Path, rt.path+"/") {
 			if rt.proxy == nil {
 				http.Error(w, rt.service+" is not running", http.StatusServiceUnavailable)
@@ -143,6 +152,15 @@ func (d *daemon) routes() {
 			}
 			table[dom.Host] = append(table[dom.Host], rt)
 			hosts = append(hosts, dom.Host)
+		}
+		for _, red := range sv.Redirects {
+			main := sv.Domains[0]
+			scheme := "https://"
+			if !certmagic.SubjectQualifiesForPublicCert(main.Host) {
+				scheme = "http://"
+			}
+			table[red.Host] = []route{{service: sv.Name, redirect: scheme + main.Host + main.Path}}
+			hosts = append(hosts, red.Host)
 		}
 	}
 	d.mu.Unlock()

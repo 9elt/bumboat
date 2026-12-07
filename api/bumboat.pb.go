@@ -634,28 +634,30 @@ func (x *RenameRequest) GetNewName() string {
 }
 
 type Service struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	Source        string                 `protobuf:"bytes,2,opt,name=source,proto3" json:"source,omitempty"`
-	Repo          string                 `protobuf:"bytes,3,opt,name=repo,proto3" json:"repo,omitempty"`
-	Branch        string                 `protobuf:"bytes,4,opt,name=branch,proto3" json:"branch,omitempty"`
-	Image         string                 `protobuf:"bytes,5,opt,name=image,proto3" json:"image,omitempty"`
-	Build         string                 `protobuf:"bytes,6,opt,name=build,proto3" json:"build,omitempty"`
-	Dockerfile    string                 `protobuf:"bytes,7,opt,name=dockerfile,proto3" json:"dockerfile,omitempty"`
-	Context       string                 `protobuf:"bytes,8,opt,name=context,proto3" json:"context,omitempty"`
-	Port          int32                  `protobuf:"varint,9,opt,name=port,proto3" json:"port,omitempty"`
-	HealthPath    string                 `protobuf:"bytes,10,opt,name=health_path,json=healthPath,proto3" json:"health_path,omitempty"`
-	AutoDeploy    bool                   `protobuf:"varint,11,opt,name=auto_deploy,json=autoDeploy,proto3" json:"auto_deploy,omitempty"`
-	Env           []*EnvVar              `protobuf:"bytes,12,rep,name=env,proto3" json:"env,omitempty"`
-	Domains       []*Domain              `protobuf:"bytes,13,rep,name=domains,proto3" json:"domains,omitempty"`
-	Volumes       []*Volume              `protobuf:"bytes,14,rep,name=volumes,proto3" json:"volumes,omitempty"`
-	Command       string                 `protobuf:"bytes,15,opt,name=command,proto3" json:"command,omitempty"`
-	State         string                 `protobuf:"bytes,20,opt,name=state,proto3" json:"state,omitempty"`
-	Dirty         bool                   `protobuf:"varint,21,opt,name=dirty,proto3" json:"dirty,omitempty"`
-	Live          *Deployment            `protobuf:"bytes,22,opt,name=live,proto3" json:"live,omitempty"`
-	Last          *Deployment            `protobuf:"bytes,23,opt,name=last,proto3" json:"last,omitempty"`
-	Cpu           float64                `protobuf:"fixed64,24,opt,name=cpu,proto3" json:"cpu,omitempty"`
-	Mem           int64                  `protobuf:"varint,25,opt,name=mem,proto3" json:"mem,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Name       string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Source     string                 `protobuf:"bytes,2,opt,name=source,proto3" json:"source,omitempty"`
+	Repo       string                 `protobuf:"bytes,3,opt,name=repo,proto3" json:"repo,omitempty"`
+	Branch     string                 `protobuf:"bytes,4,opt,name=branch,proto3" json:"branch,omitempty"`
+	Image      string                 `protobuf:"bytes,5,opt,name=image,proto3" json:"image,omitempty"`
+	Build      string                 `protobuf:"bytes,6,opt,name=build,proto3" json:"build,omitempty"`
+	Dockerfile string                 `protobuf:"bytes,7,opt,name=dockerfile,proto3" json:"dockerfile,omitempty"`
+	Context    string                 `protobuf:"bytes,8,opt,name=context,proto3" json:"context,omitempty"`
+	Port       int32                  `protobuf:"varint,9,opt,name=port,proto3" json:"port,omitempty"`
+	HealthPath string                 `protobuf:"bytes,10,opt,name=health_path,json=healthPath,proto3" json:"health_path,omitempty"`
+	AutoDeploy bool                   `protobuf:"varint,11,opt,name=auto_deploy,json=autoDeploy,proto3" json:"auto_deploy,omitempty"`
+	Env        []*EnvVar              `protobuf:"bytes,12,rep,name=env,proto3" json:"env,omitempty"`
+	Domains    []*Domain              `protobuf:"bytes,13,rep,name=domains,proto3" json:"domains,omitempty"`
+	Volumes    []*Volume              `protobuf:"bytes,14,rep,name=volumes,proto3" json:"volumes,omitempty"`
+	Command    string                 `protobuf:"bytes,15,opt,name=command,proto3" json:"command,omitempty"`
+	// redirects are hosts that send visitors to the first domain
+	Redirects     []*Domain   `protobuf:"bytes,16,rep,name=redirects,proto3" json:"redirects,omitempty"`
+	State         string      `protobuf:"bytes,20,opt,name=state,proto3" json:"state,omitempty"`
+	Dirty         bool        `protobuf:"varint,21,opt,name=dirty,proto3" json:"dirty,omitempty"`
+	Live          *Deployment `protobuf:"bytes,22,opt,name=live,proto3" json:"live,omitempty"`
+	Last          *Deployment `protobuf:"bytes,23,opt,name=last,proto3" json:"last,omitempty"`
+	Cpu           float64     `protobuf:"fixed64,24,opt,name=cpu,proto3" json:"cpu,omitempty"`
+	Mem           int64       `protobuf:"varint,25,opt,name=mem,proto3" json:"mem,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -793,6 +795,13 @@ func (x *Service) GetCommand() string {
 		return x.Command
 	}
 	return ""
+}
+
+func (x *Service) GetRedirects() []*Domain {
+	if x != nil {
+		return x.Redirects
+	}
+	return nil
 }
 
 func (x *Service) GetState() string {
@@ -1733,7 +1742,7 @@ const file_bumboat_v1_bumboat_proto_rawDesc = "" +
 	"\tinstalled\x18\x02 \x01(\bR\tinstalled\">\n" +
 	"\rRenameRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x19\n" +
-	"\bnew_name\x18\x02 \x01(\tR\anewName\"\xe1\x04\n" +
+	"\bnew_name\x18\x02 \x01(\tR\anewName\"\x93\x05\n" +
 	"\aService\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x16\n" +
 	"\x06source\x18\x02 \x01(\tR\x06source\x12\x12\n" +
@@ -1754,7 +1763,8 @@ const file_bumboat_v1_bumboat_proto_rawDesc = "" +
 	"\x03env\x18\f \x03(\v2\x12.bumboat.v1.EnvVarR\x03env\x12,\n" +
 	"\adomains\x18\r \x03(\v2\x12.bumboat.v1.DomainR\adomains\x12,\n" +
 	"\avolumes\x18\x0e \x03(\v2\x12.bumboat.v1.VolumeR\avolumes\x12\x18\n" +
-	"\acommand\x18\x0f \x01(\tR\acommand\x12\x14\n" +
+	"\acommand\x18\x0f \x01(\tR\acommand\x120\n" +
+	"\tredirects\x18\x10 \x03(\v2\x12.bumboat.v1.DomainR\tredirects\x12\x14\n" +
 	"\x05state\x18\x14 \x01(\tR\x05state\x12\x14\n" +
 	"\x05dirty\x18\x15 \x01(\bR\x05dirty\x12*\n" +
 	"\x04live\x18\x16 \x01(\v2\x16.bumboat.v1.DeploymentR\x04live\x12*\n" +
@@ -1895,67 +1905,68 @@ var file_bumboat_v1_bumboat_proto_depIdxs = []int32{
 	2,  // 0: bumboat.v1.Service.env:type_name -> bumboat.v1.EnvVar
 	3,  // 1: bumboat.v1.Service.domains:type_name -> bumboat.v1.Domain
 	4,  // 2: bumboat.v1.Service.volumes:type_name -> bumboat.v1.Volume
-	14, // 3: bumboat.v1.Service.live:type_name -> bumboat.v1.Deployment
-	14, // 4: bumboat.v1.Service.last:type_name -> bumboat.v1.Deployment
-	11, // 5: bumboat.v1.ServiceList.services:type_name -> bumboat.v1.Service
-	12, // 6: bumboat.v1.ServiceList.host:type_name -> bumboat.v1.Host
-	14, // 7: bumboat.v1.DeploymentList.deployments:type_name -> bumboat.v1.Deployment
-	12, // 8: bumboat.v1.Settings.host:type_name -> bumboat.v1.Host
-	19, // 9: bumboat.v1.Settings.github_apps:type_name -> bumboat.v1.GitHubApp
-	22, // 10: bumboat.v1.RepoList.repos:type_name -> bumboat.v1.Repo
-	0,  // 11: bumboat.v1.Bumboat.ListServices:input_type -> bumboat.v1.Empty
-	0,  // 12: bumboat.v1.Bumboat.WatchServices:input_type -> bumboat.v1.Empty
-	1,  // 13: bumboat.v1.Bumboat.GetService:input_type -> bumboat.v1.Ref
-	11, // 14: bumboat.v1.Bumboat.CreateService:input_type -> bumboat.v1.Service
-	11, // 15: bumboat.v1.Bumboat.UpdateService:input_type -> bumboat.v1.Service
-	1,  // 16: bumboat.v1.Bumboat.DeleteService:input_type -> bumboat.v1.Ref
-	10, // 17: bumboat.v1.Bumboat.RenameService:input_type -> bumboat.v1.RenameRequest
-	1,  // 18: bumboat.v1.Bumboat.Deploy:input_type -> bumboat.v1.Ref
-	1,  // 19: bumboat.v1.Bumboat.Rollback:input_type -> bumboat.v1.Ref
-	1,  // 20: bumboat.v1.Bumboat.Restart:input_type -> bumboat.v1.Ref
-	1,  // 21: bumboat.v1.Bumboat.Stop:input_type -> bumboat.v1.Ref
-	1,  // 22: bumboat.v1.Bumboat.Cancel:input_type -> bumboat.v1.Ref
-	1,  // 23: bumboat.v1.Bumboat.ListDeployments:input_type -> bumboat.v1.Ref
-	16, // 24: bumboat.v1.Bumboat.StreamLogs:input_type -> bumboat.v1.LogsRequest
-	0,  // 25: bumboat.v1.Bumboat.GetSettings:input_type -> bumboat.v1.Empty
-	18, // 26: bumboat.v1.Bumboat.UpdateSettings:input_type -> bumboat.v1.Settings
-	20, // 27: bumboat.v1.Bumboat.ConnectGitHub:input_type -> bumboat.v1.ConnectGitHubRequest
-	1,  // 28: bumboat.v1.Bumboat.DisconnectGitHub:input_type -> bumboat.v1.Ref
-	0,  // 29: bumboat.v1.Bumboat.ListRepos:input_type -> bumboat.v1.Empty
-	1,  // 30: bumboat.v1.Bumboat.ListBranches:input_type -> bumboat.v1.Ref
-	25, // 31: bumboat.v1.Bumboat.SuggestBuild:input_type -> bumboat.v1.SuggestBuildRequest
-	5,  // 32: bumboat.v1.Bumboat.Backup:input_type -> bumboat.v1.BackupRequest
-	0,  // 33: bumboat.v1.Bumboat.Upgrade:input_type -> bumboat.v1.Empty
-	7,  // 34: bumboat.v1.Bumboat.Shell:input_type -> bumboat.v1.ShellInput
-	13, // 35: bumboat.v1.Bumboat.ListServices:output_type -> bumboat.v1.ServiceList
-	13, // 36: bumboat.v1.Bumboat.WatchServices:output_type -> bumboat.v1.ServiceList
-	11, // 37: bumboat.v1.Bumboat.GetService:output_type -> bumboat.v1.Service
-	11, // 38: bumboat.v1.Bumboat.CreateService:output_type -> bumboat.v1.Service
-	11, // 39: bumboat.v1.Bumboat.UpdateService:output_type -> bumboat.v1.Service
-	0,  // 40: bumboat.v1.Bumboat.DeleteService:output_type -> bumboat.v1.Empty
-	11, // 41: bumboat.v1.Bumboat.RenameService:output_type -> bumboat.v1.Service
-	14, // 42: bumboat.v1.Bumboat.Deploy:output_type -> bumboat.v1.Deployment
-	14, // 43: bumboat.v1.Bumboat.Rollback:output_type -> bumboat.v1.Deployment
-	0,  // 44: bumboat.v1.Bumboat.Restart:output_type -> bumboat.v1.Empty
-	0,  // 45: bumboat.v1.Bumboat.Stop:output_type -> bumboat.v1.Empty
-	0,  // 46: bumboat.v1.Bumboat.Cancel:output_type -> bumboat.v1.Empty
-	15, // 47: bumboat.v1.Bumboat.ListDeployments:output_type -> bumboat.v1.DeploymentList
-	17, // 48: bumboat.v1.Bumboat.StreamLogs:output_type -> bumboat.v1.LogLine
-	18, // 49: bumboat.v1.Bumboat.GetSettings:output_type -> bumboat.v1.Settings
-	18, // 50: bumboat.v1.Bumboat.UpdateSettings:output_type -> bumboat.v1.Settings
-	21, // 51: bumboat.v1.Bumboat.ConnectGitHub:output_type -> bumboat.v1.ConnectGitHubReply
-	18, // 52: bumboat.v1.Bumboat.DisconnectGitHub:output_type -> bumboat.v1.Settings
-	23, // 53: bumboat.v1.Bumboat.ListRepos:output_type -> bumboat.v1.RepoList
-	24, // 54: bumboat.v1.Bumboat.ListBranches:output_type -> bumboat.v1.BranchList
-	26, // 55: bumboat.v1.Bumboat.SuggestBuild:output_type -> bumboat.v1.SuggestBuildReply
-	6,  // 56: bumboat.v1.Bumboat.Backup:output_type -> bumboat.v1.BackupChunk
-	9,  // 57: bumboat.v1.Bumboat.Upgrade:output_type -> bumboat.v1.UpgradeReply
-	8,  // 58: bumboat.v1.Bumboat.Shell:output_type -> bumboat.v1.ShellOutput
-	35, // [35:59] is the sub-list for method output_type
-	11, // [11:35] is the sub-list for method input_type
-	11, // [11:11] is the sub-list for extension type_name
-	11, // [11:11] is the sub-list for extension extendee
-	0,  // [0:11] is the sub-list for field type_name
+	3,  // 3: bumboat.v1.Service.redirects:type_name -> bumboat.v1.Domain
+	14, // 4: bumboat.v1.Service.live:type_name -> bumboat.v1.Deployment
+	14, // 5: bumboat.v1.Service.last:type_name -> bumboat.v1.Deployment
+	11, // 6: bumboat.v1.ServiceList.services:type_name -> bumboat.v1.Service
+	12, // 7: bumboat.v1.ServiceList.host:type_name -> bumboat.v1.Host
+	14, // 8: bumboat.v1.DeploymentList.deployments:type_name -> bumboat.v1.Deployment
+	12, // 9: bumboat.v1.Settings.host:type_name -> bumboat.v1.Host
+	19, // 10: bumboat.v1.Settings.github_apps:type_name -> bumboat.v1.GitHubApp
+	22, // 11: bumboat.v1.RepoList.repos:type_name -> bumboat.v1.Repo
+	0,  // 12: bumboat.v1.Bumboat.ListServices:input_type -> bumboat.v1.Empty
+	0,  // 13: bumboat.v1.Bumboat.WatchServices:input_type -> bumboat.v1.Empty
+	1,  // 14: bumboat.v1.Bumboat.GetService:input_type -> bumboat.v1.Ref
+	11, // 15: bumboat.v1.Bumboat.CreateService:input_type -> bumboat.v1.Service
+	11, // 16: bumboat.v1.Bumboat.UpdateService:input_type -> bumboat.v1.Service
+	1,  // 17: bumboat.v1.Bumboat.DeleteService:input_type -> bumboat.v1.Ref
+	10, // 18: bumboat.v1.Bumboat.RenameService:input_type -> bumboat.v1.RenameRequest
+	1,  // 19: bumboat.v1.Bumboat.Deploy:input_type -> bumboat.v1.Ref
+	1,  // 20: bumboat.v1.Bumboat.Rollback:input_type -> bumboat.v1.Ref
+	1,  // 21: bumboat.v1.Bumboat.Restart:input_type -> bumboat.v1.Ref
+	1,  // 22: bumboat.v1.Bumboat.Stop:input_type -> bumboat.v1.Ref
+	1,  // 23: bumboat.v1.Bumboat.Cancel:input_type -> bumboat.v1.Ref
+	1,  // 24: bumboat.v1.Bumboat.ListDeployments:input_type -> bumboat.v1.Ref
+	16, // 25: bumboat.v1.Bumboat.StreamLogs:input_type -> bumboat.v1.LogsRequest
+	0,  // 26: bumboat.v1.Bumboat.GetSettings:input_type -> bumboat.v1.Empty
+	18, // 27: bumboat.v1.Bumboat.UpdateSettings:input_type -> bumboat.v1.Settings
+	20, // 28: bumboat.v1.Bumboat.ConnectGitHub:input_type -> bumboat.v1.ConnectGitHubRequest
+	1,  // 29: bumboat.v1.Bumboat.DisconnectGitHub:input_type -> bumboat.v1.Ref
+	0,  // 30: bumboat.v1.Bumboat.ListRepos:input_type -> bumboat.v1.Empty
+	1,  // 31: bumboat.v1.Bumboat.ListBranches:input_type -> bumboat.v1.Ref
+	25, // 32: bumboat.v1.Bumboat.SuggestBuild:input_type -> bumboat.v1.SuggestBuildRequest
+	5,  // 33: bumboat.v1.Bumboat.Backup:input_type -> bumboat.v1.BackupRequest
+	0,  // 34: bumboat.v1.Bumboat.Upgrade:input_type -> bumboat.v1.Empty
+	7,  // 35: bumboat.v1.Bumboat.Shell:input_type -> bumboat.v1.ShellInput
+	13, // 36: bumboat.v1.Bumboat.ListServices:output_type -> bumboat.v1.ServiceList
+	13, // 37: bumboat.v1.Bumboat.WatchServices:output_type -> bumboat.v1.ServiceList
+	11, // 38: bumboat.v1.Bumboat.GetService:output_type -> bumboat.v1.Service
+	11, // 39: bumboat.v1.Bumboat.CreateService:output_type -> bumboat.v1.Service
+	11, // 40: bumboat.v1.Bumboat.UpdateService:output_type -> bumboat.v1.Service
+	0,  // 41: bumboat.v1.Bumboat.DeleteService:output_type -> bumboat.v1.Empty
+	11, // 42: bumboat.v1.Bumboat.RenameService:output_type -> bumboat.v1.Service
+	14, // 43: bumboat.v1.Bumboat.Deploy:output_type -> bumboat.v1.Deployment
+	14, // 44: bumboat.v1.Bumboat.Rollback:output_type -> bumboat.v1.Deployment
+	0,  // 45: bumboat.v1.Bumboat.Restart:output_type -> bumboat.v1.Empty
+	0,  // 46: bumboat.v1.Bumboat.Stop:output_type -> bumboat.v1.Empty
+	0,  // 47: bumboat.v1.Bumboat.Cancel:output_type -> bumboat.v1.Empty
+	15, // 48: bumboat.v1.Bumboat.ListDeployments:output_type -> bumboat.v1.DeploymentList
+	17, // 49: bumboat.v1.Bumboat.StreamLogs:output_type -> bumboat.v1.LogLine
+	18, // 50: bumboat.v1.Bumboat.GetSettings:output_type -> bumboat.v1.Settings
+	18, // 51: bumboat.v1.Bumboat.UpdateSettings:output_type -> bumboat.v1.Settings
+	21, // 52: bumboat.v1.Bumboat.ConnectGitHub:output_type -> bumboat.v1.ConnectGitHubReply
+	18, // 53: bumboat.v1.Bumboat.DisconnectGitHub:output_type -> bumboat.v1.Settings
+	23, // 54: bumboat.v1.Bumboat.ListRepos:output_type -> bumboat.v1.RepoList
+	24, // 55: bumboat.v1.Bumboat.ListBranches:output_type -> bumboat.v1.BranchList
+	26, // 56: bumboat.v1.Bumboat.SuggestBuild:output_type -> bumboat.v1.SuggestBuildReply
+	6,  // 57: bumboat.v1.Bumboat.Backup:output_type -> bumboat.v1.BackupChunk
+	9,  // 58: bumboat.v1.Bumboat.Upgrade:output_type -> bumboat.v1.UpgradeReply
+	8,  // 59: bumboat.v1.Bumboat.Shell:output_type -> bumboat.v1.ShellOutput
+	36, // [36:60] is the sub-list for method output_type
+	12, // [12:36] is the sub-list for method input_type
+	12, // [12:12] is the sub-list for extension type_name
+	12, // [12:12] is the sub-list for extension extendee
+	0,  // [0:12] is the sub-list for field type_name
 }
 
 func init() { file_bumboat_v1_bumboat_proto_init() }

@@ -362,6 +362,60 @@ func TestProxyRouting(t *testing.T) {
 	if rec.Code != http.StatusPermanentRedirect || rec.Header().Get("Location") != "https://example.com/path?q=1" {
 		t.Errorf("public host over http: %d %s", rec.Code, rec.Header().Get("Location"))
 	}
+
+	// redirects keep the path and query and go straight to the first domain
+	if err := d.st.saveService(&api.Service{Name: "site", Source: "image", Image: "x", Port: 1,
+		Domains: []*api.Domain{{Host: "example.com"}}, Redirects: []*api.Domain{{Host: "www.example.com"}, {Host: "old.localhost"}}}, true, false); err != nil {
+		t.Fatal(err)
+	}
+	d.st.saveService(&api.Service{Name: "docs", Source: "image", Image: "x", Port: 1,
+		Domains: []*api.Domain{{Host: "docs.localhost", Path: "/v2"}}, Redirects: []*api.Domain{{Host: "old-docs.localhost"}}}, true, false)
+	d.px.managed["example.com"], d.px.managed["www.example.com"] = true, true // no real certificates in tests
+	d.routes()
+	for target, want := range map[string]string{
+		"http://www.example.com/pricing?x=1":  "https://example.com/pricing?x=1",
+		"https://www.example.com/pricing?x=1": "https://example.com/pricing?x=1",
+		"http://old.localhost/":               "https://example.com/",
+		"http://old-docs.localhost/intro":     "http://docs.localhost/v2/intro",
+	} {
+		rec := httptest.NewRecorder()
+		d.px.serveHTTP(rec, httptest.NewRequest("GET", target, nil))
+		if rec.Code != http.StatusPermanentRedirect || rec.Header().Get("Location") != want {
+			t.Errorf("%s: %d %s, want %s", target, rec.Code, rec.Header().Get("Location"), want)
+		}
+	}
+}
+
+func TestRedirectRules(t *testing.T) {
+	d := testDaemon(t)
+	save := func(sv *api.Service) error {
+		sv.Source, sv.Image, sv.Port = "image", "x", 1
+		return d.st.saveService(sv, true, false)
+	}
+	if err := save(&api.Service{Name: "a", Domains: []*api.Domain{{Host: "a.com"}, {Host: "shared.com", Path: "/a"}}, Redirects: []*api.Domain{{Host: "www.a.com"}}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := save(&api.Service{Name: "b", Domains: []*api.Domain{{Host: "shared.com", Path: "/b"}}}); err != nil {
+		t.Fatalf("two services on one host with different paths: %v", err)
+	}
+	for name, sv := range map[string]*api.Service{
+		"redirect without a domain":      {Name: "c1", Redirects: []*api.Domain{{Host: "c1.com"}}},
+		"redirect on another's domain":   {Name: "c2", Domains: []*api.Domain{{Host: "c2.com"}}, Redirects: []*api.Domain{{Host: "a.com"}}},
+		"domain on another's redirect":   {Name: "c3", Domains: []*api.Domain{{Host: "www.a.com"}}},
+		"redirect on another's redirect": {Name: "c4", Domains: []*api.Domain{{Host: "c4.com"}}, Redirects: []*api.Domain{{Host: "www.a.com"}}},
+	} {
+		if err := save(sv); err == nil {
+			t.Errorf("%s was accepted", name)
+		}
+	}
+	if sv, _ := d.st.service("a"); len(sv.Redirects) != 1 || sv.Redirects[0].Host != "www.a.com" {
+		t.Fatalf("redirects not stored: %v", sv.Redirects)
+	}
+	// redirects go to the first domain as the user ordered them, not alphabetically
+	save(&api.Service{Name: "z", Domains: []*api.Domain{{Host: "z.com"}, {Host: "api.z.com"}}})
+	if sv, _ := d.st.service("z"); sv.Domains[0].Host != "z.com" {
+		t.Fatalf("domain order: %v", sv.Domains)
+	}
 }
 
 func TestTailBuildLog(t *testing.T) {

@@ -54,6 +54,10 @@ CREATE TABLE IF NOT EXISTS domains (
 	service TEXT NOT NULL REFERENCES services(name) ON DELETE CASCADE,
 	PRIMARY KEY (host, path)
 );
+CREATE TABLE IF NOT EXISTS redirects (
+	host TEXT PRIMARY KEY,
+	service TEXT NOT NULL REFERENCES services(name) ON DELETE CASCADE
+);
 CREATE TABLE IF NOT EXISTS volumes (
 	service TEXT NOT NULL REFERENCES services(name) ON DELETE CASCADE,
 	name TEXT NOT NULL,
@@ -194,7 +198,7 @@ func (s *store) services(name string) ([]*api.Service, map[string]int64, error) 
 	}
 	rows.Close()
 
-	rows, err = s.db.Query(`SELECT service, host, path FROM domains WHERE ? = '' OR service = ? ORDER BY host, path`, name, name)
+	rows, err = s.db.Query(`SELECT service, host, path FROM domains WHERE ? = '' OR service = ? ORDER BY rowid`, name, name)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -203,6 +207,18 @@ func (s *store) services(name string) ([]*api.Service, map[string]int64, error) 
 		var d api.Domain
 		rows.Scan(&svc, &d.Host, &d.Path)
 		byName[svc].Domains = append(byName[svc].Domains, &d)
+	}
+	rows.Close()
+
+	rows, err = s.db.Query(`SELECT service, host FROM redirects WHERE ? = '' OR service = ? ORDER BY host`, name, name)
+	if err != nil {
+		return nil, nil, err
+	}
+	for rows.Next() {
+		var svc string
+		var d api.Domain
+		rows.Scan(&svc, &d.Host)
+		byName[svc].Redirects = append(byName[svc].Redirects, &d)
 	}
 	rows.Close()
 
@@ -277,6 +293,14 @@ func validate(sv *api.Service) error {
 	if len(sv.Domains) > 0 && sv.Port == 0 {
 		return fmt.Errorf("a service with domains needs a port")
 	}
+	for _, d := range sv.Redirects {
+		if !reHost.MatchString(d.Host) {
+			return fmt.Errorf("redirect %q is not a valid hostname", d.Host)
+		}
+	}
+	if len(sv.Redirects) > 0 && len(sv.Domains) == 0 {
+		return fmt.Errorf("redirects go to the first domain: add a domain first")
+	}
 	for _, v := range sv.Volumes {
 		if !reName.MatchString(v.Name) || !filepath.IsAbs(v.Path) {
 			return fmt.Errorf("volume %q: name must be lowercase, path absolute", v.Name)
@@ -333,7 +357,7 @@ func (s *store) saveService(sv *api.Service, create, dirty bool) error {
 		docker[name] = d
 	}
 	rows.Close()
-	for _, q := range []string{`DELETE FROM env WHERE service = ?`, `DELETE FROM domains WHERE service = ?`, `DELETE FROM volumes WHERE service = ?`} {
+	for _, q := range []string{`DELETE FROM env WHERE service = ?`, `DELETE FROM domains WHERE service = ?`, `DELETE FROM redirects WHERE service = ?`, `DELETE FROM volumes WHERE service = ?`} {
 		if _, err := tx.Exec(q, sv.Name); err != nil {
 			return err
 		}
@@ -343,9 +367,35 @@ func (s *store) saveService(sv *api.Service, create, dirty bool) error {
 			return fmt.Errorf("env %s: %w", e.Key, err)
 		}
 	}
+	// a host either serves services or redirects, never both
+	used := func(table, host string) (string, error) {
+		var svc string
+		err := tx.QueryRow(`SELECT service FROM `+table+` WHERE host = ?`, host).Scan(&svc)
+		if errors.Is(err, sql.ErrNoRows) {
+			err = nil
+		}
+		return svc, err
+	}
 	for _, d := range sv.Domains {
+		if svc, err := used("redirects", d.Host); err != nil {
+			return err
+		} else if svc != "" {
+			return fmt.Errorf("%s is already a redirect of %s", d.Host, svc)
+		}
 		if _, err := tx.Exec(`INSERT INTO domains (host, path, service) VALUES (?, ?, ?)`, d.Host, d.Path, sv.Name); err != nil {
 			return fmt.Errorf("domain %s%s is already used", d.Host, d.Path)
+		}
+	}
+	for _, d := range sv.Redirects {
+		for _, table := range []string{"domains", "redirects"} {
+			if svc, err := used(table, d.Host); err != nil {
+				return err
+			} else if svc != "" {
+				return fmt.Errorf("%s is already used by %s", d.Host, svc)
+			}
+		}
+		if _, err := tx.Exec(`INSERT INTO redirects (host, service) VALUES (?, ?)`, d.Host, sv.Name); err != nil {
+			return err
 		}
 	}
 	for _, v := range sv.Volumes {
@@ -391,7 +441,7 @@ func (s *store) renameService(name, to string) error {
 	if n, _ := res.RowsAffected(); n == 0 {
 		return fmt.Errorf("no service %q", name)
 	}
-	for _, table := range []string{"env", "domains", "volumes", "deployments"} {
+	for _, table := range []string{"env", "domains", "redirects", "volumes", "deployments"} {
 		if _, err := tx.Exec(`UPDATE `+table+` SET service = ? WHERE service = ?`, to, name); err != nil {
 			return err
 		}
@@ -475,7 +525,7 @@ func (s *store) failUnfinished(now int64) error {
 }
 
 type ghApp struct {
-	id                         int64
+	id                        int64
 	slug, owner, key, webhook string
 }
 

@@ -799,9 +799,13 @@ func (m *model) fields() []field {
 		if s == nil {
 			return nil
 		}
-		app := s.GithubApp
-		if app == "" {
-			app = "not connected · <space>g to connect"
+		var apps []string
+		for _, a := range s.GithubApps {
+			apps = append(apps, a.Owner+" ("+a.Slug+")")
+		}
+		app := "not connected · <space>g to connect"
+		if len(apps) > 0 {
+			app = strings.Join(apps, ", ") + " · <space>g adds another"
 		}
 		return []field{
 			{"ACME email", s.AcmeEmail, func(v string) error { s.AcmeEmail = v; return nil }},
@@ -811,7 +815,7 @@ func (m *model) fields() []field {
 				return err
 			}},
 			{"Webhook host", s.WebhookHost, func(v string) error { s.WebhookHost = v; return nil }},
-			{"GitHub app", app, nil},
+			{"GitHub apps", app, nil},
 			{"Server", fmt.Sprintf("%d CPUs %.0f%% used · %s / %s RAM used", s.Host.GetCpus(), s.Host.GetCpu(), size(s.Host.GetMemUsed()), size(s.Host.GetMemTotal())), nil},
 		}
 	}
@@ -1267,7 +1271,7 @@ func (m *model) scroll() {
 	}
 }
 
-var commands = []string{"deploy", "cancel", "rollback", "restart", "stop", "new", "rm", "rename", "clone", "sh", "e", "logs", "set", "unset", "domain", "config", "settings", "w", "wd", "wq", "q", "qa", "help"}
+var commands = []string{"deploy", "cancel", "rollback", "restart", "stop", "new", "rm", "rename", "clone", "sh", "e", "logs", "set", "unset", "domain", "config", "settings", "disconnect", "w", "wd", "wq", "q", "qa", "help"}
 
 func (m *model) startCommand(prompt string) tea.Cmd {
 	m.mode = command
@@ -1331,6 +1335,10 @@ func (m *model) complete() {
 			}
 		case "config":
 			options = []string{"builds=", "email=", "host="}
+		case "disconnect":
+			for _, a := range m.settings.GetGithubApps() {
+				options = append(options, a.Slug)
+			}
 		case "domain":
 			options = []string{"add", "rm"}
 		case "unset":
@@ -1454,6 +1462,15 @@ func (m *model) exec(line string) tea.Cmd {
 		return tea.Exec(&shell{c: m.c, service: target}, func(err error) tea.Msg { return shellMsg{err} })
 	case "settings":
 		return m.open("settings", "", 0)
+	case "disconnect":
+		if arg == "" {
+			m.fail("usage: :disconnect <GitHub app>")
+			return nil
+		}
+		return call(func(ctx context.Context) (*api.Settings, error) { return m.c.DisconnectGitHub(ctx, &api.Ref{Name: arg}) }, func(s *api.Settings) tea.Msg {
+			m.feed <- settingsMsg{s: s}
+			return infoMsg("disconnected " + arg + ", delete it on GitHub: https://github.com/apps/" + arg)
+		})
 	case "help":
 		m.help, m.helpOffset = true, 0
 		return nil
@@ -2089,7 +2106,7 @@ func (m *model) helpLines() []string {
 	return append(out, "", bold.Render("commands"),
 		"  :deploy [svc]  :cancel [svc]  :rollback <id>  :restart [svc]  :stop [svc]  :new  :rm[!] <svc>  :rename [svc] <new>  :clone [svc] <new>",
 		"  :sh [svc]  :e[!] <svc>  :logs [svc]  :settings  :set KEY=value  :unset KEY  :domain add|rm <host[/path]>",
-		"  :config builds=N|email=…|host=…  :w  :wd  :wq  :q[!]  :qa[!]",
+		"  :config builds=N|email=…|host=…  :disconnect <GitHub app>  :w  :wd  :wq  :q[!]  :qa[!]",
 	)
 }
 

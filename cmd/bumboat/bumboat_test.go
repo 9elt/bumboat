@@ -40,7 +40,7 @@ func testDaemon(t *testing.T) *daemon {
 	}
 	d := &daemon{
 		dir: dir, st: st,
-		live: map[string]*live{}, pending: map[string]*api.Deployment{}, running: map[string]bool{},
+		live: map[string]*live{}, pending: map[string]*api.Deployment{}, running: map[string]bool{}, cancels: map[string]context.CancelCauseFunc{},
 		stats: map[string][2]float64{}, wake: make(chan struct{}, 1), subs: map[chan *api.ServiceList]bool{},
 	}
 	d.gh = &github{st: st, tokens: map[string]ghToken{}}
@@ -142,17 +142,20 @@ func TestQueueSupersedesPendingDeployments(t *testing.T) {
 
 func TestWebhookPush(t *testing.T) {
 	d := testDaemon(t)
-	d.st.setSetting("secret_github_webhook", "s3cret")
+	d.st.addGitHubApp(ghApp{id: 1, slug: "personal", key: "k", webhook: "other"})
+	d.st.addGitHubApp(ghApp{id: 2, slug: "org", key: "k", webhook: "s3cret"})
 	d.st.setSetting("webhook_host", "hooks.localhost")
 	d.st.saveService(&api.Service{Name: "api", Source: "github", Repo: "acme/api", Branch: "main", AutoDeploy: true}, true, false)
 	d.st.saveService(&api.Service{Name: "manual", Source: "github", Repo: "acme/api", Branch: "main"}, true, false)
 	d.st.saveService(&api.Service{Name: "staging", Source: "github", Repo: "acme/api", Branch: "dev", AutoDeploy: true}, true, false)
 
 	body := `{"ref":"refs/heads/main","after":"abc123","repository":{"full_name":"Acme/API"},"head_commit":{"message":"fix: things\n\nmore"}}`
+	target := ""
 	send := func(sig string) int {
 		req := httptest.NewRequest("POST", "https://hooks.localhost/webhooks/github", strings.NewReader(body))
 		req.Header.Set("X-GitHub-Event", "push")
 		req.Header.Set("X-Hub-Signature-256", sig)
+		req.Header.Set("X-GitHub-Hook-Installation-Target-ID", target)
 		rec := httptest.NewRecorder()
 		d.px.serve(rec, req)
 		return rec.Code
@@ -161,8 +164,11 @@ func TestWebhookPush(t *testing.T) {
 		t.Fatalf("bad signature got %d", code)
 	}
 	mac := "sha256=" + hmacHex("s3cret", body)
-	if code := send(mac); code != http.StatusAccepted {
-		t.Fatalf("good signature got %d", code)
+	if target = "1"; send(mac) != http.StatusUnauthorized {
+		t.Fatal("a delivery signed with the org app's secret passed as the personal app's")
+	}
+	if target = "2"; send(mac) != http.StatusAccepted {
+		t.Fatal("good signature from the second app was rejected")
 	}
 	if len(d.pending) != 1 || d.pending["api"] == nil || d.pending["api"].Sha != "abc123" || d.pending["api"].Message != "fix: things" {
 		t.Fatalf("pending: %+v", d.pending)
@@ -184,7 +190,9 @@ func TestGitHubManifestFlowAndTokens(t *testing.T) {
 	gh := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case r.URL.Path == "/app-manifests/CODE/conversions":
-			json.NewEncoder(w).Encode(map[string]any{"id": 42, "slug": "bumboat-test", "pem": keyPEM, "webhook_secret": "whsec", "html_url": "https://github.com/apps/bumboat-test"})
+			json.NewEncoder(w).Encode(map[string]any{"id": 42, "slug": "bumboat-test", "pem": keyPEM, "webhook_secret": "whsec", "html_url": "https://github.com/apps/bumboat-test", "owner": map[string]string{"login": "acme"}})
+		case r.URL.Path == "/repos/acme/api/installation" && strings.Contains(jwtClaims(r), `"iss":"41"`):
+			http.NotFound(w, r) // the other app is not installed on acme/api
 		case r.URL.Path == "/repos/acme/api/installation":
 			jwt := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
 			parts := strings.Split(jwt, ".")
@@ -247,8 +255,12 @@ func TestGitHubManifestFlowAndTokens(t *testing.T) {
 	if rec.Code != http.StatusFound || rec.Header().Get("Location") != "https://github.com/apps/bumboat-test/installations/new" {
 		t.Fatalf("callback: %d %s", rec.Code, rec.Header().Get("Location"))
 	}
-	if d.st.setting("github_app") != "bumboat-test" || d.st.setting("secret_github_webhook") != "whsec" || d.checkSetupToken(token) {
-		t.Fatal("app credentials not stored or setup token still valid")
+	// an app connected earlier for another account, which acme/api is not part of
+	other, _ := rsa.GenerateKey(rand.Reader, 2048)
+	d.st.addGitHubApp(ghApp{41, "bumboat-personal", "9elt", string(pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(other)})), "x"})
+	apps, err := d.st.githubApps()
+	if err != nil || len(apps) != 2 || apps[0].id != 41 || apps[1].slug != "bumboat-test" || apps[1].owner != "acme" || apps[1].webhook != "whsec" || d.checkSetupToken(token) {
+		t.Fatalf("app credentials not stored or setup token still valid: %+v %v", apps, err)
 	}
 
 	branches, err := d.ListBranches(context.Background(), &api.Ref{Name: "acme/api"})
@@ -262,6 +274,45 @@ func TestGitHubManifestFlowAndTokens(t *testing.T) {
 	d.gh.report(context.Background(), "acme/api", "abc", "api", "success", "ok", "https://api.example.com", &ghDeployment)
 	if ghDeployment != 99 || len(statuses) != 2 || !strings.Contains(statuses[0], `"state":"success"`) || !strings.Contains(statuses[1], "api.example.com") {
 		t.Fatalf("report: %d %v", ghDeployment, statuses)
+	}
+
+	if _, err := d.DisconnectGitHub(context.Background(), &api.Ref{Name: "bumboat-test"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.ListBranches(context.Background(), &api.Ref{Name: "acme/api"}); err == nil || !strings.Contains(err.Error(), "no connected GitHub app") {
+		t.Fatalf("branches after disconnecting the repo's app: %v", err)
+	}
+}
+
+func jwtClaims(r *http.Request) string {
+	parts := strings.Split(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "), ".")
+	if len(parts) != 3 {
+		return ""
+	}
+	claims, _ := base64.RawURLEncoding.DecodeString(parts[1])
+	return string(claims)
+}
+
+func TestSingleGitHubAppMoves(t *testing.T) {
+	dir := t.TempDir()
+	st, err := openStore(dir, filepath.Join(dir, "master.key"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	st.setSetting("github_app_id", "42")
+	st.setSetting("github_app", "bumboat-old")
+	st.setSetting("secret_github_key", "pem")
+	st.setSetting("secret_github_webhook", "whsec")
+	st.db.Close()
+	if st, err = openStore(dir, filepath.Join(dir, "master.key")); err != nil {
+		t.Fatal(err)
+	}
+	apps, err := st.githubApps()
+	if err != nil || len(apps) != 1 || apps[0].id != 42 || apps[0].slug != "bumboat-old" || apps[0].key != "pem" || apps[0].webhook != "whsec" {
+		t.Fatalf("apps: %+v %v", apps, err)
+	}
+	if st.setting("github_app_id") != "" || st.setting("secret_github_key") != "" {
+		t.Fatal("the old settings were kept")
 	}
 }
 

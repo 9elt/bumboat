@@ -1234,8 +1234,8 @@ type Settings struct {
 	AcmeEmail     string                 `protobuf:"bytes,1,opt,name=acme_email,json=acmeEmail,proto3" json:"acme_email,omitempty"`
 	Builds        int32                  `protobuf:"varint,2,opt,name=builds,proto3" json:"builds,omitempty"`
 	WebhookHost   string                 `protobuf:"bytes,3,opt,name=webhook_host,json=webhookHost,proto3" json:"webhook_host,omitempty"`
-	GithubApp     string                 `protobuf:"bytes,4,opt,name=github_app,json=githubApp,proto3" json:"github_app,omitempty"`
 	Host          *Host                  `protobuf:"bytes,5,opt,name=host,proto3" json:"host,omitempty"`
+	GithubApps    []*GitHubApp           `protobuf:"bytes,6,rep,name=github_apps,json=githubApps,proto3" json:"github_apps,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1291,18 +1291,70 @@ func (x *Settings) GetWebhookHost() string {
 	return ""
 }
 
-func (x *Settings) GetGithubApp() string {
-	if x != nil {
-		return x.GithubApp
-	}
-	return ""
-}
-
 func (x *Settings) GetHost() *Host {
 	if x != nil {
 		return x.Host
 	}
 	return nil
+}
+
+func (x *Settings) GetGithubApps() []*GitHubApp {
+	if x != nil {
+		return x.GithubApps
+	}
+	return nil
+}
+
+type GitHubApp struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Slug          string                 `protobuf:"bytes,1,opt,name=slug,proto3" json:"slug,omitempty"`
+	Owner         string                 `protobuf:"bytes,2,opt,name=owner,proto3" json:"owner,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GitHubApp) Reset() {
+	*x = GitHubApp{}
+	mi := &file_bumboat_v1_bumboat_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GitHubApp) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GitHubApp) ProtoMessage() {}
+
+func (x *GitHubApp) ProtoReflect() protoreflect.Message {
+	mi := &file_bumboat_v1_bumboat_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GitHubApp.ProtoReflect.Descriptor instead.
+func (*GitHubApp) Descriptor() ([]byte, []int) {
+	return file_bumboat_v1_bumboat_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *GitHubApp) GetSlug() string {
+	if x != nil {
+		return x.Slug
+	}
+	return ""
+}
+
+func (x *GitHubApp) GetOwner() string {
+	if x != nil {
+		return x.Owner
+	}
+	return ""
 }
 
 type ConnectGitHubRequest struct {
@@ -1315,7 +1367,7 @@ type ConnectGitHubRequest struct {
 
 func (x *ConnectGitHubRequest) Reset() {
 	*x = ConnectGitHubRequest{}
-	mi := &file_bumboat_v1_bumboat_proto_msgTypes[19]
+	mi := &file_bumboat_v1_bumboat_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1327,7 +1379,7 @@ func (x *ConnectGitHubRequest) String() string {
 func (*ConnectGitHubRequest) ProtoMessage() {}
 
 func (x *ConnectGitHubRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bumboat_v1_bumboat_proto_msgTypes[19]
+	mi := &file_bumboat_v1_bumboat_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1340,7 +1392,7 @@ func (x *ConnectGitHubRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConnectGitHubRequest.ProtoReflect.Descriptor instead.
 func (*ConnectGitHubRequest) Descriptor() ([]byte, []int) {
-	return file_bumboat_v1_bumboat_proto_rawDescGZIP(), []int{19}
+	return file_bumboat_v1_bumboat_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ConnectGitHubRequest) GetWebhookHost() string {
@@ -1366,7 +1418,7 @@ type ConnectGitHubReply struct {
 
 func (x *ConnectGitHubReply) Reset() {
 	*x = ConnectGitHubReply{}
-	mi := &file_bumboat_v1_bumboat_proto_msgTypes[20]
+	mi := &file_bumboat_v1_bumboat_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1378,7 +1430,7 @@ func (x *ConnectGitHubReply) String() string {
 func (*ConnectGitHubReply) ProtoMessage() {}
 
 func (x *ConnectGitHubReply) ProtoReflect() protoreflect.Message {
-	mi := &file_bumboat_v1_bumboat_proto_msgTypes[20]
+	mi := &file_bumboat_v1_bumboat_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1391,7 +1443,7 @@ func (x *ConnectGitHubReply) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConnectGitHubReply.ProtoReflect.Descriptor instead.
 func (*ConnectGitHubReply) Descriptor() ([]byte, []int) {
-	return file_bumboat_v1_bumboat_proto_rawDescGZIP(), []int{20}
+	return file_bumboat_v1_bumboat_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *ConnectGitHubReply) GetUrl() string {
@@ -1411,7 +1463,7 @@ type Repo struct {
 
 func (x *Repo) Reset() {
 	*x = Repo{}
-	mi := &file_bumboat_v1_bumboat_proto_msgTypes[21]
+	mi := &file_bumboat_v1_bumboat_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1423,7 +1475,7 @@ func (x *Repo) String() string {
 func (*Repo) ProtoMessage() {}
 
 func (x *Repo) ProtoReflect() protoreflect.Message {
-	mi := &file_bumboat_v1_bumboat_proto_msgTypes[21]
+	mi := &file_bumboat_v1_bumboat_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1436,7 +1488,7 @@ func (x *Repo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Repo.ProtoReflect.Descriptor instead.
 func (*Repo) Descriptor() ([]byte, []int) {
-	return file_bumboat_v1_bumboat_proto_rawDescGZIP(), []int{21}
+	return file_bumboat_v1_bumboat_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *Repo) GetFullName() string {
@@ -1462,7 +1514,7 @@ type RepoList struct {
 
 func (x *RepoList) Reset() {
 	*x = RepoList{}
-	mi := &file_bumboat_v1_bumboat_proto_msgTypes[22]
+	mi := &file_bumboat_v1_bumboat_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1474,7 +1526,7 @@ func (x *RepoList) String() string {
 func (*RepoList) ProtoMessage() {}
 
 func (x *RepoList) ProtoReflect() protoreflect.Message {
-	mi := &file_bumboat_v1_bumboat_proto_msgTypes[22]
+	mi := &file_bumboat_v1_bumboat_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1487,7 +1539,7 @@ func (x *RepoList) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RepoList.ProtoReflect.Descriptor instead.
 func (*RepoList) Descriptor() ([]byte, []int) {
-	return file_bumboat_v1_bumboat_proto_rawDescGZIP(), []int{22}
+	return file_bumboat_v1_bumboat_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *RepoList) GetRepos() []*Repo {
@@ -1506,7 +1558,7 @@ type BranchList struct {
 
 func (x *BranchList) Reset() {
 	*x = BranchList{}
-	mi := &file_bumboat_v1_bumboat_proto_msgTypes[23]
+	mi := &file_bumboat_v1_bumboat_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1518,7 +1570,7 @@ func (x *BranchList) String() string {
 func (*BranchList) ProtoMessage() {}
 
 func (x *BranchList) ProtoReflect() protoreflect.Message {
-	mi := &file_bumboat_v1_bumboat_proto_msgTypes[23]
+	mi := &file_bumboat_v1_bumboat_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1531,7 +1583,7 @@ func (x *BranchList) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BranchList.ProtoReflect.Descriptor instead.
 func (*BranchList) Descriptor() ([]byte, []int) {
-	return file_bumboat_v1_bumboat_proto_rawDescGZIP(), []int{23}
+	return file_bumboat_v1_bumboat_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *BranchList) GetBranches() []string {
@@ -1551,7 +1603,7 @@ type SuggestBuildRequest struct {
 
 func (x *SuggestBuildRequest) Reset() {
 	*x = SuggestBuildRequest{}
-	mi := &file_bumboat_v1_bumboat_proto_msgTypes[24]
+	mi := &file_bumboat_v1_bumboat_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1563,7 +1615,7 @@ func (x *SuggestBuildRequest) String() string {
 func (*SuggestBuildRequest) ProtoMessage() {}
 
 func (x *SuggestBuildRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bumboat_v1_bumboat_proto_msgTypes[24]
+	mi := &file_bumboat_v1_bumboat_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1576,7 +1628,7 @@ func (x *SuggestBuildRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SuggestBuildRequest.ProtoReflect.Descriptor instead.
 func (*SuggestBuildRequest) Descriptor() ([]byte, []int) {
-	return file_bumboat_v1_bumboat_proto_rawDescGZIP(), []int{24}
+	return file_bumboat_v1_bumboat_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *SuggestBuildRequest) GetRepo() string {
@@ -1602,7 +1654,7 @@ type SuggestBuildReply struct {
 
 func (x *SuggestBuildReply) Reset() {
 	*x = SuggestBuildReply{}
-	mi := &file_bumboat_v1_bumboat_proto_msgTypes[25]
+	mi := &file_bumboat_v1_bumboat_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1614,7 +1666,7 @@ func (x *SuggestBuildReply) String() string {
 func (*SuggestBuildReply) ProtoMessage() {}
 
 func (x *SuggestBuildReply) ProtoReflect() protoreflect.Message {
-	mi := &file_bumboat_v1_bumboat_proto_msgTypes[25]
+	mi := &file_bumboat_v1_bumboat_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1627,7 +1679,7 @@ func (x *SuggestBuildReply) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SuggestBuildReply.ProtoReflect.Descriptor instead.
 func (*SuggestBuildReply) Descriptor() ([]byte, []int) {
-	return file_bumboat_v1_bumboat_proto_rawDescGZIP(), []int{25}
+	return file_bumboat_v1_bumboat_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *SuggestBuildReply) GetBuild() string {
@@ -1739,15 +1791,18 @@ const file_bumboat_v1_bumboat_proto_rawDesc = "" +
 	"\x06follow\x18\x04 \x01(\bR\x06follow\x12\x12\n" +
 	"\x04tail\x18\x05 \x01(\x05R\x04tail\"\x1d\n" +
 	"\aLogLine\x12\x12\n" +
-	"\x04text\x18\x01 \x01(\tR\x04text\"\xa9\x01\n" +
+	"\x04text\x18\x01 \x01(\tR\x04text\"\xc8\x01\n" +
 	"\bSettings\x12\x1d\n" +
 	"\n" +
 	"acme_email\x18\x01 \x01(\tR\tacmeEmail\x12\x16\n" +
 	"\x06builds\x18\x02 \x01(\x05R\x06builds\x12!\n" +
-	"\fwebhook_host\x18\x03 \x01(\tR\vwebhookHost\x12\x1d\n" +
-	"\n" +
-	"github_app\x18\x04 \x01(\tR\tgithubApp\x12$\n" +
-	"\x04host\x18\x05 \x01(\v2\x10.bumboat.v1.HostR\x04host\"K\n" +
+	"\fwebhook_host\x18\x03 \x01(\tR\vwebhookHost\x12$\n" +
+	"\x04host\x18\x05 \x01(\v2\x10.bumboat.v1.HostR\x04host\x126\n" +
+	"\vgithub_apps\x18\x06 \x03(\v2\x15.bumboat.v1.GitHubAppR\n" +
+	"githubAppsJ\x04\b\x04\x10\x05\"5\n" +
+	"\tGitHubApp\x12\x12\n" +
+	"\x04slug\x18\x01 \x01(\tR\x04slug\x12\x14\n" +
+	"\x05owner\x18\x02 \x01(\tR\x05owner\"K\n" +
 	"\x14ConnectGitHubRequest\x12!\n" +
 	"\fwebhook_host\x18\x01 \x01(\tR\vwebhookHost\x12\x10\n" +
 	"\x03org\x18\x02 \x01(\tR\x03org\"&\n" +
@@ -1765,8 +1820,7 @@ const file_bumboat_v1_bumboat_proto_rawDesc = "" +
 	"\x04repo\x18\x01 \x01(\tR\x04repo\x12\x16\n" +
 	"\x06branch\x18\x02 \x01(\tR\x06branch\")\n" +
 	"\x11SuggestBuildReply\x12\x14\n" +
-	"\x05build\x18\x01 \x01(\tR\x05build2\xd1\n" +
-	"\n" +
+	"\x05build\x18\x01 \x01(\tR\x05build2\x8c\v\n" +
 	"\aBumboat\x12:\n" +
 	"\fListServices\x12\x11.bumboat.v1.Empty\x1a\x17.bumboat.v1.ServiceList\x12=\n" +
 	"\rWatchServices\x12\x11.bumboat.v1.Empty\x1a\x17.bumboat.v1.ServiceList0\x01\x122\n" +
@@ -1786,7 +1840,8 @@ const file_bumboat_v1_bumboat_proto_rawDesc = "" +
 	"StreamLogs\x12\x17.bumboat.v1.LogsRequest\x1a\x13.bumboat.v1.LogLine0\x01\x126\n" +
 	"\vGetSettings\x12\x11.bumboat.v1.Empty\x1a\x14.bumboat.v1.Settings\x12<\n" +
 	"\x0eUpdateSettings\x12\x14.bumboat.v1.Settings\x1a\x14.bumboat.v1.Settings\x12Q\n" +
-	"\rConnectGitHub\x12 .bumboat.v1.ConnectGitHubRequest\x1a\x1e.bumboat.v1.ConnectGitHubReply\x124\n" +
+	"\rConnectGitHub\x12 .bumboat.v1.ConnectGitHubRequest\x1a\x1e.bumboat.v1.ConnectGitHubReply\x129\n" +
+	"\x10DisconnectGitHub\x12\x0f.bumboat.v1.Ref\x1a\x14.bumboat.v1.Settings\x124\n" +
 	"\tListRepos\x12\x11.bumboat.v1.Empty\x1a\x14.bumboat.v1.RepoList\x127\n" +
 	"\fListBranches\x12\x0f.bumboat.v1.Ref\x1a\x16.bumboat.v1.BranchList\x12N\n" +
 	"\fSuggestBuild\x12\x1f.bumboat.v1.SuggestBuildRequest\x1a\x1d.bumboat.v1.SuggestBuildReply\x12>\n" +
@@ -1806,7 +1861,7 @@ func file_bumboat_v1_bumboat_proto_rawDescGZIP() []byte {
 	return file_bumboat_v1_bumboat_proto_rawDescData
 }
 
-var file_bumboat_v1_bumboat_proto_msgTypes = make([]protoimpl.MessageInfo, 26)
+var file_bumboat_v1_bumboat_proto_msgTypes = make([]protoimpl.MessageInfo, 27)
 var file_bumboat_v1_bumboat_proto_goTypes = []any{
 	(*Empty)(nil),                // 0: bumboat.v1.Empty
 	(*Ref)(nil),                  // 1: bumboat.v1.Ref
@@ -1827,13 +1882,14 @@ var file_bumboat_v1_bumboat_proto_goTypes = []any{
 	(*LogsRequest)(nil),          // 16: bumboat.v1.LogsRequest
 	(*LogLine)(nil),              // 17: bumboat.v1.LogLine
 	(*Settings)(nil),             // 18: bumboat.v1.Settings
-	(*ConnectGitHubRequest)(nil), // 19: bumboat.v1.ConnectGitHubRequest
-	(*ConnectGitHubReply)(nil),   // 20: bumboat.v1.ConnectGitHubReply
-	(*Repo)(nil),                 // 21: bumboat.v1.Repo
-	(*RepoList)(nil),             // 22: bumboat.v1.RepoList
-	(*BranchList)(nil),           // 23: bumboat.v1.BranchList
-	(*SuggestBuildRequest)(nil),  // 24: bumboat.v1.SuggestBuildRequest
-	(*SuggestBuildReply)(nil),    // 25: bumboat.v1.SuggestBuildReply
+	(*GitHubApp)(nil),            // 19: bumboat.v1.GitHubApp
+	(*ConnectGitHubRequest)(nil), // 20: bumboat.v1.ConnectGitHubRequest
+	(*ConnectGitHubReply)(nil),   // 21: bumboat.v1.ConnectGitHubReply
+	(*Repo)(nil),                 // 22: bumboat.v1.Repo
+	(*RepoList)(nil),             // 23: bumboat.v1.RepoList
+	(*BranchList)(nil),           // 24: bumboat.v1.BranchList
+	(*SuggestBuildRequest)(nil),  // 25: bumboat.v1.SuggestBuildRequest
+	(*SuggestBuildReply)(nil),    // 26: bumboat.v1.SuggestBuildReply
 }
 var file_bumboat_v1_bumboat_proto_depIdxs = []int32{
 	2,  // 0: bumboat.v1.Service.env:type_name -> bumboat.v1.EnvVar
@@ -1845,58 +1901,61 @@ var file_bumboat_v1_bumboat_proto_depIdxs = []int32{
 	12, // 6: bumboat.v1.ServiceList.host:type_name -> bumboat.v1.Host
 	14, // 7: bumboat.v1.DeploymentList.deployments:type_name -> bumboat.v1.Deployment
 	12, // 8: bumboat.v1.Settings.host:type_name -> bumboat.v1.Host
-	21, // 9: bumboat.v1.RepoList.repos:type_name -> bumboat.v1.Repo
-	0,  // 10: bumboat.v1.Bumboat.ListServices:input_type -> bumboat.v1.Empty
-	0,  // 11: bumboat.v1.Bumboat.WatchServices:input_type -> bumboat.v1.Empty
-	1,  // 12: bumboat.v1.Bumboat.GetService:input_type -> bumboat.v1.Ref
-	11, // 13: bumboat.v1.Bumboat.CreateService:input_type -> bumboat.v1.Service
-	11, // 14: bumboat.v1.Bumboat.UpdateService:input_type -> bumboat.v1.Service
-	1,  // 15: bumboat.v1.Bumboat.DeleteService:input_type -> bumboat.v1.Ref
-	10, // 16: bumboat.v1.Bumboat.RenameService:input_type -> bumboat.v1.RenameRequest
-	1,  // 17: bumboat.v1.Bumboat.Deploy:input_type -> bumboat.v1.Ref
-	1,  // 18: bumboat.v1.Bumboat.Rollback:input_type -> bumboat.v1.Ref
-	1,  // 19: bumboat.v1.Bumboat.Restart:input_type -> bumboat.v1.Ref
-	1,  // 20: bumboat.v1.Bumboat.Stop:input_type -> bumboat.v1.Ref
-	1,  // 21: bumboat.v1.Bumboat.Cancel:input_type -> bumboat.v1.Ref
-	1,  // 22: bumboat.v1.Bumboat.ListDeployments:input_type -> bumboat.v1.Ref
-	16, // 23: bumboat.v1.Bumboat.StreamLogs:input_type -> bumboat.v1.LogsRequest
-	0,  // 24: bumboat.v1.Bumboat.GetSettings:input_type -> bumboat.v1.Empty
-	18, // 25: bumboat.v1.Bumboat.UpdateSettings:input_type -> bumboat.v1.Settings
-	19, // 26: bumboat.v1.Bumboat.ConnectGitHub:input_type -> bumboat.v1.ConnectGitHubRequest
-	0,  // 27: bumboat.v1.Bumboat.ListRepos:input_type -> bumboat.v1.Empty
-	1,  // 28: bumboat.v1.Bumboat.ListBranches:input_type -> bumboat.v1.Ref
-	24, // 29: bumboat.v1.Bumboat.SuggestBuild:input_type -> bumboat.v1.SuggestBuildRequest
-	5,  // 30: bumboat.v1.Bumboat.Backup:input_type -> bumboat.v1.BackupRequest
-	0,  // 31: bumboat.v1.Bumboat.Upgrade:input_type -> bumboat.v1.Empty
-	7,  // 32: bumboat.v1.Bumboat.Shell:input_type -> bumboat.v1.ShellInput
-	13, // 33: bumboat.v1.Bumboat.ListServices:output_type -> bumboat.v1.ServiceList
-	13, // 34: bumboat.v1.Bumboat.WatchServices:output_type -> bumboat.v1.ServiceList
-	11, // 35: bumboat.v1.Bumboat.GetService:output_type -> bumboat.v1.Service
-	11, // 36: bumboat.v1.Bumboat.CreateService:output_type -> bumboat.v1.Service
-	11, // 37: bumboat.v1.Bumboat.UpdateService:output_type -> bumboat.v1.Service
-	0,  // 38: bumboat.v1.Bumboat.DeleteService:output_type -> bumboat.v1.Empty
-	11, // 39: bumboat.v1.Bumboat.RenameService:output_type -> bumboat.v1.Service
-	14, // 40: bumboat.v1.Bumboat.Deploy:output_type -> bumboat.v1.Deployment
-	14, // 41: bumboat.v1.Bumboat.Rollback:output_type -> bumboat.v1.Deployment
-	0,  // 42: bumboat.v1.Bumboat.Restart:output_type -> bumboat.v1.Empty
-	0,  // 43: bumboat.v1.Bumboat.Stop:output_type -> bumboat.v1.Empty
-	0,  // 44: bumboat.v1.Bumboat.Cancel:output_type -> bumboat.v1.Empty
-	15, // 45: bumboat.v1.Bumboat.ListDeployments:output_type -> bumboat.v1.DeploymentList
-	17, // 46: bumboat.v1.Bumboat.StreamLogs:output_type -> bumboat.v1.LogLine
-	18, // 47: bumboat.v1.Bumboat.GetSettings:output_type -> bumboat.v1.Settings
-	18, // 48: bumboat.v1.Bumboat.UpdateSettings:output_type -> bumboat.v1.Settings
-	20, // 49: bumboat.v1.Bumboat.ConnectGitHub:output_type -> bumboat.v1.ConnectGitHubReply
-	22, // 50: bumboat.v1.Bumboat.ListRepos:output_type -> bumboat.v1.RepoList
-	23, // 51: bumboat.v1.Bumboat.ListBranches:output_type -> bumboat.v1.BranchList
-	25, // 52: bumboat.v1.Bumboat.SuggestBuild:output_type -> bumboat.v1.SuggestBuildReply
-	6,  // 53: bumboat.v1.Bumboat.Backup:output_type -> bumboat.v1.BackupChunk
-	9,  // 54: bumboat.v1.Bumboat.Upgrade:output_type -> bumboat.v1.UpgradeReply
-	8,  // 55: bumboat.v1.Bumboat.Shell:output_type -> bumboat.v1.ShellOutput
-	33, // [33:56] is the sub-list for method output_type
-	10, // [10:33] is the sub-list for method input_type
-	10, // [10:10] is the sub-list for extension type_name
-	10, // [10:10] is the sub-list for extension extendee
-	0,  // [0:10] is the sub-list for field type_name
+	19, // 9: bumboat.v1.Settings.github_apps:type_name -> bumboat.v1.GitHubApp
+	22, // 10: bumboat.v1.RepoList.repos:type_name -> bumboat.v1.Repo
+	0,  // 11: bumboat.v1.Bumboat.ListServices:input_type -> bumboat.v1.Empty
+	0,  // 12: bumboat.v1.Bumboat.WatchServices:input_type -> bumboat.v1.Empty
+	1,  // 13: bumboat.v1.Bumboat.GetService:input_type -> bumboat.v1.Ref
+	11, // 14: bumboat.v1.Bumboat.CreateService:input_type -> bumboat.v1.Service
+	11, // 15: bumboat.v1.Bumboat.UpdateService:input_type -> bumboat.v1.Service
+	1,  // 16: bumboat.v1.Bumboat.DeleteService:input_type -> bumboat.v1.Ref
+	10, // 17: bumboat.v1.Bumboat.RenameService:input_type -> bumboat.v1.RenameRequest
+	1,  // 18: bumboat.v1.Bumboat.Deploy:input_type -> bumboat.v1.Ref
+	1,  // 19: bumboat.v1.Bumboat.Rollback:input_type -> bumboat.v1.Ref
+	1,  // 20: bumboat.v1.Bumboat.Restart:input_type -> bumboat.v1.Ref
+	1,  // 21: bumboat.v1.Bumboat.Stop:input_type -> bumboat.v1.Ref
+	1,  // 22: bumboat.v1.Bumboat.Cancel:input_type -> bumboat.v1.Ref
+	1,  // 23: bumboat.v1.Bumboat.ListDeployments:input_type -> bumboat.v1.Ref
+	16, // 24: bumboat.v1.Bumboat.StreamLogs:input_type -> bumboat.v1.LogsRequest
+	0,  // 25: bumboat.v1.Bumboat.GetSettings:input_type -> bumboat.v1.Empty
+	18, // 26: bumboat.v1.Bumboat.UpdateSettings:input_type -> bumboat.v1.Settings
+	20, // 27: bumboat.v1.Bumboat.ConnectGitHub:input_type -> bumboat.v1.ConnectGitHubRequest
+	1,  // 28: bumboat.v1.Bumboat.DisconnectGitHub:input_type -> bumboat.v1.Ref
+	0,  // 29: bumboat.v1.Bumboat.ListRepos:input_type -> bumboat.v1.Empty
+	1,  // 30: bumboat.v1.Bumboat.ListBranches:input_type -> bumboat.v1.Ref
+	25, // 31: bumboat.v1.Bumboat.SuggestBuild:input_type -> bumboat.v1.SuggestBuildRequest
+	5,  // 32: bumboat.v1.Bumboat.Backup:input_type -> bumboat.v1.BackupRequest
+	0,  // 33: bumboat.v1.Bumboat.Upgrade:input_type -> bumboat.v1.Empty
+	7,  // 34: bumboat.v1.Bumboat.Shell:input_type -> bumboat.v1.ShellInput
+	13, // 35: bumboat.v1.Bumboat.ListServices:output_type -> bumboat.v1.ServiceList
+	13, // 36: bumboat.v1.Bumboat.WatchServices:output_type -> bumboat.v1.ServiceList
+	11, // 37: bumboat.v1.Bumboat.GetService:output_type -> bumboat.v1.Service
+	11, // 38: bumboat.v1.Bumboat.CreateService:output_type -> bumboat.v1.Service
+	11, // 39: bumboat.v1.Bumboat.UpdateService:output_type -> bumboat.v1.Service
+	0,  // 40: bumboat.v1.Bumboat.DeleteService:output_type -> bumboat.v1.Empty
+	11, // 41: bumboat.v1.Bumboat.RenameService:output_type -> bumboat.v1.Service
+	14, // 42: bumboat.v1.Bumboat.Deploy:output_type -> bumboat.v1.Deployment
+	14, // 43: bumboat.v1.Bumboat.Rollback:output_type -> bumboat.v1.Deployment
+	0,  // 44: bumboat.v1.Bumboat.Restart:output_type -> bumboat.v1.Empty
+	0,  // 45: bumboat.v1.Bumboat.Stop:output_type -> bumboat.v1.Empty
+	0,  // 46: bumboat.v1.Bumboat.Cancel:output_type -> bumboat.v1.Empty
+	15, // 47: bumboat.v1.Bumboat.ListDeployments:output_type -> bumboat.v1.DeploymentList
+	17, // 48: bumboat.v1.Bumboat.StreamLogs:output_type -> bumboat.v1.LogLine
+	18, // 49: bumboat.v1.Bumboat.GetSettings:output_type -> bumboat.v1.Settings
+	18, // 50: bumboat.v1.Bumboat.UpdateSettings:output_type -> bumboat.v1.Settings
+	21, // 51: bumboat.v1.Bumboat.ConnectGitHub:output_type -> bumboat.v1.ConnectGitHubReply
+	18, // 52: bumboat.v1.Bumboat.DisconnectGitHub:output_type -> bumboat.v1.Settings
+	23, // 53: bumboat.v1.Bumboat.ListRepos:output_type -> bumboat.v1.RepoList
+	24, // 54: bumboat.v1.Bumboat.ListBranches:output_type -> bumboat.v1.BranchList
+	26, // 55: bumboat.v1.Bumboat.SuggestBuild:output_type -> bumboat.v1.SuggestBuildReply
+	6,  // 56: bumboat.v1.Bumboat.Backup:output_type -> bumboat.v1.BackupChunk
+	9,  // 57: bumboat.v1.Bumboat.Upgrade:output_type -> bumboat.v1.UpgradeReply
+	8,  // 58: bumboat.v1.Bumboat.Shell:output_type -> bumboat.v1.ShellOutput
+	35, // [35:59] is the sub-list for method output_type
+	11, // [11:35] is the sub-list for method input_type
+	11, // [11:11] is the sub-list for extension type_name
+	11, // [11:11] is the sub-list for extension extendee
+	0,  // [0:11] is the sub-list for field type_name
 }
 
 func init() { file_bumboat_v1_bumboat_proto_init() }
@@ -1910,7 +1969,7 @@ func file_bumboat_v1_bumboat_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_bumboat_v1_bumboat_proto_rawDesc), len(file_bumboat_v1_bumboat_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   26,
+			NumMessages:   27,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

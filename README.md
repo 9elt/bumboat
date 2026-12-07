@@ -32,6 +32,7 @@ Then run `bumboat`.
 ## Use
 
 - Connect GitHub once with `:settings` and `<space>g` to install the app on the repos you want.
+- Repos in another account or org need their own app, run `<space>g` again for each one and `:disconnect <app>` forgets one.
 - Add a service with `o`.
 - Use `:sh` to open a shell in a service's container.
 - Use `?` to show other shortcuts.

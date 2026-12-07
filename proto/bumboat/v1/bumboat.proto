@@ -25,6 +25,8 @@ service Bumboat {
   rpc GetSettings(Empty) returns (Settings);
   rpc UpdateSettings(Settings) returns (Settings);
   rpc ConnectGitHub(ConnectGitHubRequest) returns (ConnectGitHubReply);
+  // DisconnectGitHub forgets the app named by its slug: deleting it on GitHub is left to the user.
+  rpc DisconnectGitHub(Ref) returns (Settings);
   rpc ListRepos(Empty) returns (RepoList);
   rpc ListBranches(Ref) returns (BranchList);
   rpc SuggestBuild(SuggestBuildRequest) returns (SuggestBuildReply);
@@ -163,8 +165,14 @@ message Settings {
   string acme_email = 1;
   int32 builds = 2;
   string webhook_host = 3;
-  string github_app = 4;
+  reserved 4;
   Host host = 5;
+  repeated GitHubApp github_apps = 6;
+}
+
+message GitHubApp {
+  string slug = 1;
+  string owner = 2;
 }
 
 message ConnectGitHubRequest {

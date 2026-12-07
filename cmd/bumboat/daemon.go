@@ -102,6 +102,7 @@ func runDaemon() error {
 	}
 	go d.dispatch()
 	go d.watchStats()
+	go d.fillGitHubOwners()
 
 	sock := env("BUMBOAT_SOCKET", "/run/bumboat/bumboat.sock")
 	os.MkdirAll(filepath.Dir(sock), 0o755)
@@ -768,9 +769,50 @@ func (d *daemon) GetSettings(context.Context, *api.Empty) (*api.Settings, error)
 		AcmeEmail:   d.st.setting("acme_email"),
 		Builds:      int32(d.builds()),
 		WebhookHost: d.st.setting("webhook_host"),
-		GithubApp:   d.st.setting("github_app"),
+		GithubApps:  d.githubApps(),
 		Host:        d.host(),
 	}, nil
+}
+
+func (d *daemon) githubApps() []*api.GitHubApp {
+	apps, _ := d.st.githubApps()
+	var out []*api.GitHubApp
+	for _, a := range apps {
+		out = append(out, &api.GitHubApp{Slug: a.slug, Owner: a.owner})
+	}
+	return out
+}
+
+// fillGitHubOwners asks GitHub who owns the apps connected before owners were stored.
+func (d *daemon) fillGitHubOwners() {
+	apps, _ := d.st.githubApps()
+	for _, a := range apps {
+		if a.owner != "" {
+			continue
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		owner, err := d.gh.owner(ctx, a)
+		cancel()
+		if err == nil && owner != "" {
+			d.st.setGitHubAppOwner(a.id, owner)
+		} else if err != nil {
+			log.Printf("github app %s: %v", a.slug, err)
+		}
+	}
+	d.changed()
+}
+
+func (d *daemon) DisconnectGitHub(ctx context.Context, ref *api.Ref) (*api.Settings, error) {
+	removed, err := d.st.removeGitHubApp(ref.Name)
+	if err != nil {
+		return nil, fail(err)
+	}
+	if !removed {
+		return nil, fail(fmt.Errorf("no GitHub app %q is connected", ref.Name))
+	}
+	d.gh.forget()
+	d.changed()
+	return d.GetSettings(ctx, nil)
 }
 
 func (d *daemon) UpdateSettings(ctx context.Context, s *api.Settings) (*api.Settings, error) {

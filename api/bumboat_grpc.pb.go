@@ -19,29 +19,30 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	Bumboat_ListServices_FullMethodName    = "/bumboat.v1.Bumboat/ListServices"
-	Bumboat_WatchServices_FullMethodName   = "/bumboat.v1.Bumboat/WatchServices"
-	Bumboat_GetService_FullMethodName      = "/bumboat.v1.Bumboat/GetService"
-	Bumboat_CreateService_FullMethodName   = "/bumboat.v1.Bumboat/CreateService"
-	Bumboat_UpdateService_FullMethodName   = "/bumboat.v1.Bumboat/UpdateService"
-	Bumboat_DeleteService_FullMethodName   = "/bumboat.v1.Bumboat/DeleteService"
-	Bumboat_RenameService_FullMethodName   = "/bumboat.v1.Bumboat/RenameService"
-	Bumboat_Deploy_FullMethodName          = "/bumboat.v1.Bumboat/Deploy"
-	Bumboat_Rollback_FullMethodName        = "/bumboat.v1.Bumboat/Rollback"
-	Bumboat_Restart_FullMethodName         = "/bumboat.v1.Bumboat/Restart"
-	Bumboat_Stop_FullMethodName            = "/bumboat.v1.Bumboat/Stop"
-	Bumboat_Cancel_FullMethodName          = "/bumboat.v1.Bumboat/Cancel"
-	Bumboat_ListDeployments_FullMethodName = "/bumboat.v1.Bumboat/ListDeployments"
-	Bumboat_StreamLogs_FullMethodName      = "/bumboat.v1.Bumboat/StreamLogs"
-	Bumboat_GetSettings_FullMethodName     = "/bumboat.v1.Bumboat/GetSettings"
-	Bumboat_UpdateSettings_FullMethodName  = "/bumboat.v1.Bumboat/UpdateSettings"
-	Bumboat_ConnectGitHub_FullMethodName   = "/bumboat.v1.Bumboat/ConnectGitHub"
-	Bumboat_ListRepos_FullMethodName       = "/bumboat.v1.Bumboat/ListRepos"
-	Bumboat_ListBranches_FullMethodName    = "/bumboat.v1.Bumboat/ListBranches"
-	Bumboat_SuggestBuild_FullMethodName    = "/bumboat.v1.Bumboat/SuggestBuild"
-	Bumboat_Backup_FullMethodName          = "/bumboat.v1.Bumboat/Backup"
-	Bumboat_Upgrade_FullMethodName         = "/bumboat.v1.Bumboat/Upgrade"
-	Bumboat_Shell_FullMethodName           = "/bumboat.v1.Bumboat/Shell"
+	Bumboat_ListServices_FullMethodName     = "/bumboat.v1.Bumboat/ListServices"
+	Bumboat_WatchServices_FullMethodName    = "/bumboat.v1.Bumboat/WatchServices"
+	Bumboat_GetService_FullMethodName       = "/bumboat.v1.Bumboat/GetService"
+	Bumboat_CreateService_FullMethodName    = "/bumboat.v1.Bumboat/CreateService"
+	Bumboat_UpdateService_FullMethodName    = "/bumboat.v1.Bumboat/UpdateService"
+	Bumboat_DeleteService_FullMethodName    = "/bumboat.v1.Bumboat/DeleteService"
+	Bumboat_RenameService_FullMethodName    = "/bumboat.v1.Bumboat/RenameService"
+	Bumboat_Deploy_FullMethodName           = "/bumboat.v1.Bumboat/Deploy"
+	Bumboat_Rollback_FullMethodName         = "/bumboat.v1.Bumboat/Rollback"
+	Bumboat_Restart_FullMethodName          = "/bumboat.v1.Bumboat/Restart"
+	Bumboat_Stop_FullMethodName             = "/bumboat.v1.Bumboat/Stop"
+	Bumboat_Cancel_FullMethodName           = "/bumboat.v1.Bumboat/Cancel"
+	Bumboat_ListDeployments_FullMethodName  = "/bumboat.v1.Bumboat/ListDeployments"
+	Bumboat_StreamLogs_FullMethodName       = "/bumboat.v1.Bumboat/StreamLogs"
+	Bumboat_GetSettings_FullMethodName      = "/bumboat.v1.Bumboat/GetSettings"
+	Bumboat_UpdateSettings_FullMethodName   = "/bumboat.v1.Bumboat/UpdateSettings"
+	Bumboat_ConnectGitHub_FullMethodName    = "/bumboat.v1.Bumboat/ConnectGitHub"
+	Bumboat_DisconnectGitHub_FullMethodName = "/bumboat.v1.Bumboat/DisconnectGitHub"
+	Bumboat_ListRepos_FullMethodName        = "/bumboat.v1.Bumboat/ListRepos"
+	Bumboat_ListBranches_FullMethodName     = "/bumboat.v1.Bumboat/ListBranches"
+	Bumboat_SuggestBuild_FullMethodName     = "/bumboat.v1.Bumboat/SuggestBuild"
+	Bumboat_Backup_FullMethodName           = "/bumboat.v1.Bumboat/Backup"
+	Bumboat_Upgrade_FullMethodName          = "/bumboat.v1.Bumboat/Upgrade"
+	Bumboat_Shell_FullMethodName            = "/bumboat.v1.Bumboat/Shell"
 )
 
 // BumboatClient is the client API for Bumboat service.
@@ -66,6 +67,8 @@ type BumboatClient interface {
 	GetSettings(ctx context.Context, in *Empty, opts ...grpc.CallOption) (*Settings, error)
 	UpdateSettings(ctx context.Context, in *Settings, opts ...grpc.CallOption) (*Settings, error)
 	ConnectGitHub(ctx context.Context, in *ConnectGitHubRequest, opts ...grpc.CallOption) (*ConnectGitHubReply, error)
+	// DisconnectGitHub forgets the app named by its slug: deleting it on GitHub is left to the user.
+	DisconnectGitHub(ctx context.Context, in *Ref, opts ...grpc.CallOption) (*Settings, error)
 	ListRepos(ctx context.Context, in *Empty, opts ...grpc.CallOption) (*RepoList, error)
 	ListBranches(ctx context.Context, in *Ref, opts ...grpc.CallOption) (*BranchList, error)
 	SuggestBuild(ctx context.Context, in *SuggestBuildRequest, opts ...grpc.CallOption) (*SuggestBuildReply, error)
@@ -271,6 +274,16 @@ func (c *bumboatClient) ConnectGitHub(ctx context.Context, in *ConnectGitHubRequ
 	return out, nil
 }
 
+func (c *bumboatClient) DisconnectGitHub(ctx context.Context, in *Ref, opts ...grpc.CallOption) (*Settings, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(Settings)
+	err := c.cc.Invoke(ctx, Bumboat_DisconnectGitHub_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *bumboatClient) ListRepos(ctx context.Context, in *Empty, opts ...grpc.CallOption) (*RepoList, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(RepoList)
@@ -365,6 +378,8 @@ type BumboatServer interface {
 	GetSettings(context.Context, *Empty) (*Settings, error)
 	UpdateSettings(context.Context, *Settings) (*Settings, error)
 	ConnectGitHub(context.Context, *ConnectGitHubRequest) (*ConnectGitHubReply, error)
+	// DisconnectGitHub forgets the app named by its slug: deleting it on GitHub is left to the user.
+	DisconnectGitHub(context.Context, *Ref) (*Settings, error)
 	ListRepos(context.Context, *Empty) (*RepoList, error)
 	ListBranches(context.Context, *Ref) (*BranchList, error)
 	SuggestBuild(context.Context, *SuggestBuildRequest) (*SuggestBuildReply, error)
@@ -432,6 +447,9 @@ func (UnimplementedBumboatServer) UpdateSettings(context.Context, *Settings) (*S
 }
 func (UnimplementedBumboatServer) ConnectGitHub(context.Context, *ConnectGitHubRequest) (*ConnectGitHubReply, error) {
 	return nil, status.Error(codes.Unimplemented, "method ConnectGitHub not implemented")
+}
+func (UnimplementedBumboatServer) DisconnectGitHub(context.Context, *Ref) (*Settings, error) {
+	return nil, status.Error(codes.Unimplemented, "method DisconnectGitHub not implemented")
 }
 func (UnimplementedBumboatServer) ListRepos(context.Context, *Empty) (*RepoList, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListRepos not implemented")
@@ -764,6 +782,24 @@ func _Bumboat_ConnectGitHub_Handler(srv interface{}, ctx context.Context, dec fu
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Bumboat_DisconnectGitHub_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(Ref)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(BumboatServer).DisconnectGitHub(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Bumboat_DisconnectGitHub_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(BumboatServer).DisconnectGitHub(ctx, req.(*Ref))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _Bumboat_ListRepos_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(Empty)
 	if err := dec(in); err != nil {
@@ -920,6 +956,10 @@ var Bumboat_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "ConnectGitHub",
 			Handler:    _Bumboat_ConnectGitHub_Handler,
+		},
+		{
+			MethodName: "DisconnectGitHub",
+			Handler:    _Bumboat_DisconnectGitHub_Handler,
 		},
 		{
 			MethodName: "ListRepos",

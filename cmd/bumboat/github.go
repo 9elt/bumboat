@@ -48,14 +48,20 @@ type githubError struct {
 
 func (e *githubError) Error() string { return fmt.Sprintf("github: %s (%d)", e.msg, e.code) }
 
-func (g *github) appJWT() (string, error) {
-	id, key := g.st.setting("github_app_id"), g.st.setting("secret_github_key")
-	if id == "" {
-		return "", errors.New("GitHub is not connected: Settings → g")
+var errNoGitHub = errors.New("GitHub is not connected: :settings and <space>g")
+
+func (g *github) apps() ([]ghApp, error) {
+	apps, err := g.st.githubApps()
+	if err == nil && len(apps) == 0 {
+		err = errNoGitHub
 	}
-	block, _ := pem.Decode([]byte(key))
+	return apps, err
+}
+
+func appJWT(app ghApp) (string, error) {
+	block, _ := pem.Decode([]byte(app.key))
 	if block == nil {
-		return "", errors.New("GitHub app key is corrupt")
+		return "", fmt.Errorf("GitHub app %s: the key is corrupt", app.slug)
 	}
 	rsaKey, err := x509.ParsePKCS1PrivateKey(block.Bytes)
 	if err != nil {
@@ -63,7 +69,7 @@ func (g *github) appJWT() (string, error) {
 	}
 	b64 := base64.RawURLEncoding.EncodeToString
 	now := time.Now().Unix()
-	unsigned := b64([]byte(`{"alg":"RS256","typ":"JWT"}`)) + "." + b64(fmt.Appendf(nil, `{"iat":%d,"exp":%d,"iss":"%s"}`, now-60, now+540, id))
+	unsigned := b64([]byte(`{"alg":"RS256","typ":"JWT"}`)) + "." + b64(fmt.Appendf(nil, `{"iat":%d,"exp":%d,"iss":"%d"}`, now-60, now+540, app.id))
 	sum := sha256.Sum256([]byte(unsigned))
 	sig, err := rsa.SignPKCS1v15(nil, rsaKey, crypto.SHA256, sum[:])
 	return unsigned + "." + b64(sig), err
@@ -104,41 +110,89 @@ func (g *github) repoToken(ctx context.Context, repo string) (string, error) {
 	if ok && time.Until(t.expires) > 5*time.Minute {
 		return t.value, nil
 	}
-	jwt, err := g.appJWT()
+	apps, err := g.apps()
 	if err != nil {
 		return "", err
 	}
-	var inst struct{ Id int64 }
-	if err := g.call(ctx, "GET", "/repos/"+repo+"/installation", jwt, nil, &inst); err != nil {
-		return "", fmt.Errorf("%s: is the app installed on this repo? %w", repo, err)
+	// the first app installed on the repo wins
+	for _, app := range apps {
+		jwt, err := appJWT(app)
+		if err != nil {
+			return "", err
+		}
+		var inst struct{ Id int64 }
+		err = g.call(ctx, "GET", "/repos/"+repo+"/installation", jwt, nil, &inst)
+		if e, ok := err.(*githubError); ok && e.code == http.StatusNotFound {
+			continue
+		} else if err != nil {
+			return "", err
+		}
+		var tok struct {
+			Token     string
+			ExpiresAt time.Time `json:"expires_at"`
+		}
+		if err := g.call(ctx, "POST", fmt.Sprintf("/app/installations/%d/access_tokens", inst.Id), jwt, nil, &tok); err != nil {
+			return "", err
+		}
+		g.mu.Lock()
+		g.tokens[repo] = ghToken{tok.Token, tok.ExpiresAt}
+		g.mu.Unlock()
+		return tok.Token, nil
 	}
-	var tok struct {
-		Token     string
-		ExpiresAt time.Time `json:"expires_at"`
-	}
-	if err := g.call(ctx, "POST", fmt.Sprintf("/app/installations/%d/access_tokens", inst.Id), jwt, nil, &tok); err != nil {
+	return "", fmt.Errorf("%s: no connected GitHub app is installed on this repo", repo)
+}
+
+// forget drops the cached tokens, after an app is disconnected.
+func (g *github) forget() {
+	g.mu.Lock()
+	g.tokens = map[string]ghToken{}
+	g.mu.Unlock()
+}
+
+// owner looks up who owns the app, for apps connected before it was stored.
+func (g *github) owner(ctx context.Context, app ghApp) (string, error) {
+	jwt, err := appJWT(app)
+	if err != nil {
 		return "", err
 	}
-	g.mu.Lock()
-	g.tokens[repo] = ghToken{tok.Token, tok.ExpiresAt}
-	g.mu.Unlock()
-	return tok.Token, nil
+	var res struct{ Owner struct{ Login string } }
+	err = g.call(ctx, "GET", "/app", jwt, nil, &res)
+	return res.Owner.Login, err
 }
 
 func (g *github) repos(ctx context.Context) ([]*api.Repo, error) {
-	jwt, err := g.appJWT()
+	apps, err := g.apps()
 	if err != nil {
 		return nil, err
 	}
+	var repos []*api.Repo
+	seen := map[string]bool{}
+	for _, app := range apps {
+		if err := g.appRepos(ctx, app, func(r *api.Repo) {
+			if !seen[strings.ToLower(r.FullName)] {
+				seen[strings.ToLower(r.FullName)] = true
+				repos = append(repos, r)
+			}
+		}); err != nil {
+			return nil, fmt.Errorf("GitHub app %s: %w", app.slug, err)
+		}
+	}
+	return repos, nil
+}
+
+func (g *github) appRepos(ctx context.Context, app ghApp, add func(*api.Repo)) error {
+	jwt, err := appJWT(app)
+	if err != nil {
+		return err
+	}
 	var installations []struct{ Id int64 }
 	if err := g.call(ctx, "GET", "/app/installations?per_page=100", jwt, nil, &installations); err != nil {
-		return nil, err
+		return err
 	}
-	var repos []*api.Repo
 	for _, inst := range installations {
 		var tok struct{ Token string }
 		if err := g.call(ctx, "POST", fmt.Sprintf("/app/installations/%d/access_tokens", inst.Id), jwt, nil, &tok); err != nil {
-			return nil, err
+			return err
 		}
 		for page := 1; ; page++ {
 			var res struct {
@@ -148,17 +202,17 @@ func (g *github) repos(ctx context.Context) ([]*api.Repo, error) {
 				}
 			}
 			if err := g.call(ctx, "GET", fmt.Sprintf("/installation/repositories?per_page=100&page=%d", page), tok.Token, nil, &res); err != nil {
-				return nil, err
+				return err
 			}
 			for _, r := range res.Repositories {
-				repos = append(repos, &api.Repo{FullName: r.FullName, DefaultBranch: r.DefaultBranch})
+				add(&api.Repo{FullName: r.FullName, DefaultBranch: r.DefaultBranch})
 			}
 			if len(res.Repositories) < 100 {
 				break
 			}
 		}
 	}
-	return repos, nil
+	return nil
 }
 
 func (g *github) branches(ctx context.Context, repo string) ([]string, error) {
@@ -222,7 +276,22 @@ func (g *github) report(ctx context.Context, repo, sha, service, state, descript
 	}
 }
 
+// webhookApp finds the app that sent the delivery, by the id GitHub puts in a header, and checks its signature.
+func (g *github) webhookApp(r *http.Request, body []byte) (ghApp, bool) {
+	apps, _ := g.st.githubApps()
+	target := r.Header.Get("X-GitHub-Hook-Installation-Target-ID")
+	for _, app := range apps {
+		if (target == "" || target == strconv.FormatInt(app.id, 10)) && validSignature(app.webhook, body, r.Header.Get("X-Hub-Signature-256")) {
+			return app, true
+		}
+	}
+	return ghApp{}, false
+}
+
 func validSignature(secret string, body []byte, header string) bool {
+	if secret == "" {
+		return false
+	}
 	mac := hmac.New(sha256.New, []byte(secret))
 	mac.Write(body)
 	return hmac.Equal([]byte("sha256="+hex.EncodeToString(mac.Sum(nil))), []byte(header))
@@ -291,19 +360,19 @@ func (d *daemon) githubHTTP(w http.ResponseWriter, r *http.Request) {
 			Pem           string
 			WebhookSecret string `json:"webhook_secret"`
 			HtmlUrl       string `json:"html_url"`
+			Owner         struct{ Login string }
 		}
 		if err := d.gh.call(r.Context(), "POST", "/app-manifests/"+url.PathEscape(r.URL.Query().Get("code"))+"/conversions", "", nil, &app); err != nil {
 			http.Error(w, err.Error(), http.StatusBadGateway)
 			return
 		}
-		for k, v := range map[string]string{
-			"github_app_id": strconv.FormatInt(app.Id, 10), "github_app": app.Slug,
-			"secret_github_key": app.Pem, "secret_github_webhook": app.WebhookSecret, "github_setup_token": "",
-		} {
-			if err := d.st.setSetting(k, v); err != nil {
-				http.Error(w, err.Error(), http.StatusInternalServerError)
-				return
-			}
+		err := d.st.addGitHubApp(ghApp{app.Id, app.Slug, app.Owner.Login, app.Pem, app.WebhookSecret})
+		if err == nil {
+			err = d.st.setSetting("github_setup_token", "")
+		}
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
 		}
 		d.changed()
 		http.Redirect(w, r, app.HtmlUrl+"/installations/new", http.StatusFound)
@@ -313,7 +382,7 @@ func (d *daemon) githubHTTP(w http.ResponseWriter, r *http.Request) {
 
 	case "/webhooks/github":
 		body, err := io.ReadAll(io.LimitReader(r.Body, 25<<20))
-		if err != nil || r.Method != http.MethodPost || !validSignature(d.st.setting("secret_github_webhook"), body, r.Header.Get("X-Hub-Signature-256")) {
+		if _, ok := d.gh.webhookApp(r, body); err != nil || r.Method != http.MethodPost || !ok {
 			http.Error(w, "invalid signature", http.StatusUnauthorized)
 			return
 		}

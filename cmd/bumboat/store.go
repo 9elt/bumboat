@@ -75,6 +75,13 @@ CREATE TABLE IF NOT EXISTS deployments (
 CREATE TABLE IF NOT EXISTS settings (
 	key TEXT PRIMARY KEY,
 	value TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS github_apps (
+	id INTEGER PRIMARY KEY,
+	slug TEXT NOT NULL,
+	owner TEXT NOT NULL DEFAULT '',
+	key TEXT NOT NULL,
+	webhook_secret TEXT NOT NULL
 );`
 
 var (
@@ -119,6 +126,15 @@ func openStore(dir, keyPath string) (*store, error) {
 		}
 	}
 	if _, err := db.Exec(`UPDATE volumes SET docker = 'bumboat-' || service || '-' || name WHERE docker = ''`); err != nil {
+		return nil, fmt.Errorf("schema: %w", err)
+	}
+	// the single app of older versions moves to github_apps, its secrets are sealed with the same key
+	if _, err := db.Exec(`INSERT OR IGNORE INTO github_apps (id, slug, key, webhook_secret)
+		SELECT CAST(id.value AS INTEGER), coalesce(slug.value, ''), key.value, coalesce(hook.value, '')
+		FROM settings id JOIN settings key ON key.key = 'secret_github_key'
+		LEFT JOIN settings slug ON slug.key = 'github_app' LEFT JOIN settings hook ON hook.key = 'secret_github_webhook'
+		WHERE id.key = 'github_app_id';
+		DELETE FROM settings WHERE key IN ('github_app_id', 'github_app', 'secret_github_key', 'secret_github_webhook')`); err != nil {
 		return nil, fmt.Errorf("schema: %w", err)
 	}
 	return &store{db, aead}, nil
@@ -456,6 +472,54 @@ func (s *store) deployments(service string, limit int) ([]*api.Deployment, error
 func (s *store) failUnfinished(now int64) error {
 	_, err := s.db.Exec(`UPDATE deployments SET status = 'failed', error = 'interrupted by a daemon restart', finished = ? WHERE status IN ('queued', 'building', 'starting')`, now)
 	return err
+}
+
+type ghApp struct {
+	id                         int64
+	slug, owner, key, webhook string
+}
+
+func (s *store) githubApps() ([]ghApp, error) {
+	rows, err := s.db.Query(`SELECT id, slug, owner, key, webhook_secret FROM github_apps ORDER BY id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var apps []ghApp
+	for rows.Next() {
+		var a ghApp
+		if err := rows.Scan(&a.id, &a.slug, &a.owner, &a.key, &a.webhook); err != nil {
+			return nil, err
+		}
+		if a.key, err = s.open(a.key); err != nil {
+			return nil, fmt.Errorf("GitHub app %s: %w", a.slug, err)
+		}
+		if a.webhook, err = s.open(a.webhook); a.webhook != "" && err != nil {
+			return nil, fmt.Errorf("GitHub app %s: %w", a.slug, err)
+		}
+		apps = append(apps, a)
+	}
+	return apps, rows.Err()
+}
+
+func (s *store) addGitHubApp(a ghApp) error {
+	_, err := s.db.Exec(`INSERT INTO github_apps (id, slug, owner, key, webhook_secret) VALUES (?, ?, ?, ?, ?)`,
+		a.id, a.slug, a.owner, s.seal(a.key), s.seal(a.webhook))
+	return err
+}
+
+func (s *store) setGitHubAppOwner(id int64, owner string) error {
+	_, err := s.db.Exec(`UPDATE github_apps SET owner = ? WHERE id = ?`, owner, id)
+	return err
+}
+
+func (s *store) removeGitHubApp(slug string) (bool, error) {
+	res, err := s.db.Exec(`DELETE FROM github_apps WHERE slug = ?`, slug)
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n > 0, err
 }
 
 func (s *store) setting(key string) string {
